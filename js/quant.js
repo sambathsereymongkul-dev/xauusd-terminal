@@ -185,11 +185,11 @@ window.XAUApp.quant = (() => {
     const sellPct = 100 - buyPct;
     const netDelta = buyVol - sellVol;
 
+    let score = 0;
+
     // 6. Taker Order-Flow Delta Confirmation (±15)
     if (buyPct >= 55) score += 15;
     else if (sellPct >= 55) score -= 15;
-
-    let score = 0;
 
     // 1. EMA 20 / 50 Trend (±25)
     if (ema20 > ema50 && price > ema20) score += 25;
