@@ -276,6 +276,23 @@
           </div>
         </div>
 
+        <!-- Live Buy / Sell Volume Pressure Meter -->
+        <div id="volume-pressure-box" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-[11px] font-mono-num">
+            <span class="font-bold text-[#10B981]">BUY VOL <span id="vol-buy-pct">--%</span></span>
+            <span id="vol-net-delta" class="text-[10px] text-gray-400">Delta: --</span>
+            <span class="font-bold text-[#EF4444]"><span id="vol-sell-pct">--%</span> SELL VOL</span>
+          </div>
+          <div class="w-full h-2 bg-[#EF4444]/80 rounded-full overflow-hidden flex border border-[#1F2937]">
+            <div id="vol-buy-bar" class="h-full bg-[#10B981] transition-all duration-300" style="width: 50%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[10px] font-mono-num text-center pt-0.5">
+            <div class="bg-[#111827] rounded px-1.5 py-0.5 text-gray-400">15M: <strong id="vol-15m" class="text-gray-200">--</strong></div>
+            <div class="bg-[#111827] rounded px-1.5 py-0.5 text-gray-400">1H: <strong id="vol-1h" class="text-gray-200">--</strong></div>
+            <div class="bg-[#111827] rounded px-1.5 py-0.5 text-gray-400">4H: <strong id="vol-4h" class="text-gray-200">--</strong></div>
+          </div>
+        </div>
+
         <!-- Strict A+ Gatekeeper & News Blackout Controls -->
         <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex flex-col gap-1.5">
           <label class="flex items-center justify-between gap-2 cursor-pointer select-none">

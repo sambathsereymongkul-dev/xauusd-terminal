@@ -11,14 +11,21 @@ window.XAUApp.quant = (() => {
       if (!res.ok) return null;
       const raw = await res.json();
       if (!Array.isArray(raw) || raw.length < 30) return null;
-      return raw.map((k) => ({
-        time: k[0],
-        open: parseFloat(k[1]),
-        high: parseFloat(k[2]),
-        low: parseFloat(k[3]),
-        close: parseFloat(k[4]),
-        volume: parseFloat(k[5])
-      }));
+      return raw.map((k) => {
+        const volume = parseFloat(k[5]) || 0;
+        const buyVolume = parseFloat(k[9]) || 0;
+        const sellVolume = Math.max(0, volume - buyVolume);
+        return {
+          time: k[0],
+          open: parseFloat(k[1]),
+          high: parseFloat(k[2]),
+          low: parseFloat(k[3]),
+          close: parseFloat(k[4]),
+          volume,
+          buyVolume,
+          sellVolume
+        };
+      });
     } catch (_) {
       clearTimeout(timer);
       return null;
@@ -169,6 +176,15 @@ window.XAUApp.quant = (() => {
     const atr = calcATR(calibrated, 14);
     const pat = detectPatterns(calibrated, bb);
 
+    // Compute Buy vs Sell Volume Pressure over recent 5 candles
+    const volSlice = calibrated.slice(-5);
+    const totalVol = volSlice.reduce((s, c) => s + (c.volume || 0), 0);
+    const buyVol = volSlice.reduce((s, c) => s + (c.buyVolume || 0), 0);
+    const sellVol = volSlice.reduce((s, c) => s + (c.sellVolume || 0), 0);
+    const buyPct = totalVol > 0 ? (buyVol / totalVol) * 100 : 50;
+    const sellPct = 100 - buyPct;
+    const netDelta = buyVol - sellVol;
+
     let score = 0;
 
     // 1. EMA 20 / 50 Trend (±25)
@@ -227,7 +243,15 @@ window.XAUApp.quant = (() => {
       pat,
       score,
       bias,
-      strategyName
+      strategyName,
+      volumeStats: {
+        totalVol,
+        buyVol,
+        sellVol,
+        buyPct,
+        sellPct,
+        netDelta
+      }
     };
   }
 

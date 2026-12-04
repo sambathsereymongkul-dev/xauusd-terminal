@@ -330,6 +330,40 @@ window.XAUApp.analyzer = (() => {
         q4h.bias === 'BUY' ? 'text-[#10B981]' : 'text-[#EF4444]'
       }`;
     }
+
+    // Update Live Buy / Sell Volume Pressure Meter
+    const q15m = quantMap?.['15M'];
+    const v1h = q1h?.volumeStats;
+    if (v1h) {
+      const buyPctEl = document.getElementById('vol-buy-pct');
+      const sellPctEl = document.getElementById('vol-sell-pct');
+      const barEl = document.getElementById('vol-buy-bar');
+      const deltaEl = document.getElementById('vol-net-delta');
+
+      if (buyPctEl) buyPctEl.textContent = `${v1h.buyPct.toFixed(1)}%`;
+      if (sellPctEl) sellPctEl.textContent = `${v1h.sellPct.toFixed(1)}%`;
+      if (barEl) barEl.style.width = `${v1h.buyPct.toFixed(1)}%`;
+      if (deltaEl) {
+        const sign = v1h.netDelta >= 0 ? '+' : '';
+        deltaEl.textContent = `1H Delta: ${sign}${v1h.netDelta.toFixed(1)}`;
+        deltaEl.className = `text-[10px] font-bold ${
+          v1h.netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+        }`;
+      }
+    }
+
+    const setTfVol = (elId, q) => {
+      const el = document.getElementById(elId);
+      if (!el || !q?.volumeStats) return;
+      const isBuyDom = q.volumeStats.buyPct >= 50;
+      const pct = isBuyDom ? q.volumeStats.buyPct : q.volumeStats.sellPct;
+      el.textContent = `${pct.toFixed(0)}% ${isBuyDom ? 'BUY' : 'SELL'}`;
+      el.className = isBuyDom ? 'text-[#10B981]' : 'text-[#EF4444]';
+    };
+
+    setTfVol('vol-15m', q15m);
+    setTfVol('vol-1h', q1h);
+    setTfVol('vol-4h', q4h);
   }
 
   async function analyzeLiveNow() {
