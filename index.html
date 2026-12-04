@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAU/USD Institutional Analyst Terminal</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            terminal: '#0B0F19',
+            card: '#111827',
+            borderDark: '#1F2937',
+            gold: '#F59E0B',
+            bull: '#10B981',
+            bear: '#EF4444'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom Terminal Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bg-[#0B0F19] text-gray-100 min-h-screen flex flex-col">
+
+  <!-- ========================================================= -->
+  <!-- TOP STICKY HEADER BAR                                     -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-50 bg-[#0B0F19]/95 backdrop-blur-md border-b border-[#1F2937]">
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center text-[#F59E0B] font-bold text-xs tracking-wider">
+          Au
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide text-white uppercase">
+            XAU/USD INSTITUTIONAL ANALYST TERMINAL
+          </h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest rounded bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">
+            AI SIGNAL DESK
+          </span>
+        </div>
+      </div>
+
+      <!-- TradingView Single Ticker Widget (OANDA:XAUUSD) -->
+      <div class="tv-ticker-wrap rounded-lg bg-[#111827] border border-[#1F2937] px-2">
+        <div class="tradingview-widget-container w-full">
+          <div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {
+            "symbol": "OANDA:XAUUSD",
+            "width": "100%",
+            "isTransparent": true,
+            "colorTheme": "dark",
+            "locale": "en"
+          }
+          </script>
+        </div>
+      </div>
+
+      <!-- Live Session Indicator + External Quick-Link -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="session-indicator" class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#111827] border border-[#1F2937] text-xs">
+          <span id="session-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+          <div class="flex flex-col leading-tight">
+            <div class="flex items-center gap-2">
+              <span id="session-name" class="font-semibold text-gray-200 tracking-wide">LOADING...</span>
+              <span id="overlap-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/50">
+                LDN–NY OVERLAP
+              </span>
+            </div>
+            <div class="text-[11px] text-gray-400 font-mono-num flex items-center gap-2">
+              <span id="clock-utc">UTC --:--:--</span>
+              <span class="text-gray-600">|</span>
+              <span id="clock-est">EST --:--:--</span>
+            </div>
+          </div>
+        </div>
+
+        <a
+          href="https://www.tradingview.com/symbols/XAUUSD/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-[#F59E0B]/50 text-xs font-semibold text-gray-200 hover:text-[#F59E0B] transition-colors"
+          title="Open XAU/USD on TradingView"
+        >
+          <span>TradingView</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </a>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- HIGH-IMPACT NEWS / NFP CAUTION BANNER                     -->
+  <!-- ========================================================= -->
+  <div class="bg-[#F59E0B]/10 border-b border-[#F59E0B]/30 px-4 py-1.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex items-center gap-2 text-[#F59E0B] font-semibold">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <span>MACRO RISK DESK: NFP / CPI / FOMC releases cause 10–30s spread spikes on XAU/USD — avoid market orders 15m before &amp; after Tier-1 USD news.</span>
+      </div>
+      <span class="text-[10px] font-mono-num text-gray-400">BB(20,2) • EMA 20 • EMA 50 ACTIVE ON CHART</span>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN 12-COLUMN RESPONSIVE TERMINAL GRID                   -->
+  <!-- ========================================================= -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- ======================================================= -->
+    <!-- LEFT / MAIN COLUMN (8 COLS): CHART + KEY LEVELS         -->
+    <!-- ======================================================= -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- Live TradingView Advanced Chart Card -->
+      <div class="terminal-card overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 border-b border-[#1F2937] flex flex-wrap items-center justify-between gap-2 bg-[#111827]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              Live Price Action — OANDA:XAUUSD
+            </h2>
+            <span class="text-[11px] text-gray-400 hidden sm:inline">
+              (EMA 20 • EMA 50 • Bollinger Bands)
+            </span>
+          </div>
+
+          <!-- Quick Interval Switcher (15, 60, 240, D) -->
+          <div class="flex items-center gap-1 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]" id="interval-switcher">
+            <button data-interval="15" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">15m</button>
+            <button data-interval="60" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded bg-[#F59E0B] text-[#0B0F19] transition-colors">1H</button>
+            <button data-interval="240" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">4H</button>
+            <button data-interval="D" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">1D</button>
+          </div>
+        </div>
+
+        <!-- TradingView Container (560px height, full width) -->
+        <div id="tv_chart_container" class="w-full h-[560px] bg-[#0B0F19]"></div>
+      </div>
+
+      <!-- Key Price Levels Reference Strip -->
+      <div class="terminal-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-[#F59E0B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+            </svg>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              Key Technical Price Levels
+            </h3>
+            <span class="text-[11px] text-gray-500">Used by AI Signal Analyzer • Auto-saved</span>
+          </div>
+          <button id="reset-levels-btn" class="text-[11px] text-gray-400 hover:text-[#F59E0B] transition-colors">
+            Reset Defaults
+          </button>
+        </div>
+
+        <div id="key-levels-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Populated by js/levels.js -->
+        </div>
+      </div>
+
+      <!-- All-Strategy Rules & Confluence Engine -->
+      <div class="terminal-card p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              All-Strategy Rules &amp; Confluence Engine
+            </h3>
+          </div>
+          <span class="text-[11px] text-gray-400">5 Institutional XAU/USD Playbooks</span>
+        </div>
+
+        <!-- 5 Strategy Switcher Tabs -->
+        <div id="playbook-tabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]">
+          <button type="button" data-strat="ict" class="playbook-tab px-2 py-1.5 rounded text-[11px] font-semibold text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">
+            1. ICT FVG
+          </button>
+          <button type="button" data-strat="bbma" class="playbook-tab px-2 py-1.5 rounded text-[11px] font-semibold text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            2. BBMA
+          </button>
+          <button type="button" data-strat="overlap" class="playbook-tab px-2 py-1.5 rounded text-[11px] font-semibold text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            3. LDN–NY
+          </button>
+          <button type="button" data-strat="abc" class="playbook-tab px-2 py-1.5 rounded text-[11px] font-semibold text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            4. A-B-C MSS
+          </button>
+          <button type="button" data-strat="range" class="playbook-tab px-2 py-1.5 rounded text-[11px] font-semibold text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            5. Range Fade
+          </button>
+        </div>
+
+        <!-- Active Playbook Content -->
+        <div id="playbook-content" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3.5 flex flex-col gap-2.5">
+          <!-- Populated by js/playbook.js -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- RIGHT COLUMN (4 COLS): AI SIGNAL ANALYZER & VALIDATOR   -->
+    <!-- ======================================================= -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- Mode A: Auto-Generate Market Signal -->
+      <div class="terminal-card p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-[#1F2937] pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              AI Signal Analyzer
+            </h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="live-spot-badge" class="px-2 py-0.5 text-[10px] font-mono-num font-bold uppercase tracking-wider rounded bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+              LIVE SPOT: --
+            </span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">
+              MODE A • AUTO
+            </span>
+          </div>
+        </div>
+
+        <button id="auto-analyze-btn" type="button" class="w-full py-2.5 px-4 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-60 disabled:cursor-wait text-[#0B0F19] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#F59E0B]/10">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Analyze Live XAU/USD Now</span>
+        </button>
+
+        <div class="flex items-center justify-between text-[10px] text-gray-500 font-mono-num -mt-1">
+          <span id="live-feed-source">Feed: Ready</span>
+          <span id="last-analyzed-time">Last analyzed: --:--:--</span>
+        </div>
+
+        <!-- Live Quant Telemetry Strip (1H / 4H Real Indicators) -->
+        <div id="quant-telemetry" class="grid grid-cols-4 gap-1.5 bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2 text-center">
+          <div>
+            <div class="text-[9px] uppercase text-gray-500">1H RSI(14)</div>
+            <div id="tel-rsi" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase text-gray-500">1H ATR(14)</div>
+            <div id="tel-atr" class="text-[11px] font-mono-num font-bold text-[#F59E0B]">--</div>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase text-gray-500">EMA 20/50</div>
+            <div id="tel-ema" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase text-gray-500">4H Bias</div>
+            <div id="tel-htf" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+          </div>
+        </div>
+
+        <!-- Strict A+ Gatekeeper & News Blackout Controls -->
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex flex-col gap-1.5">
+          <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <span class="text-[11px] font-bold text-[#F59E0B]">Strict A+ Mode Only (85%+ Score Required)</span>
+            <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-4 h-4 accent-[#F59E0B] cursor-pointer rounded" />
+          </label>
+          <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <span class="text-[10px] text-gray-400">High-Impact USD News Blackout (NFP/CPI/FOMC)</span>
+            <input id="news-blackout-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#EF4444] cursor-pointer rounded" />
+          </label>
+        </div>
+
+        <!-- Multi-Timeframe Selector Tabs -->
+        <div id="mtf-tabs" class="grid grid-cols-4 gap-1 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]">
+          <button type="button" data-tf="ALL" class="mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">
+            ALL (3)
+          </button>
+          <button type="button" data-tf="15M" class="mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            15M SCALP
+          </button>
+          <button type="button" data-tf="1H" class="mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            1H INTRADAY
+          </button>
+          <button type="button" data-tf="4H" class="mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent">
+            4H SWING
+          </button>
+        </div>
+
+        <!-- Multi-Timeframe Signal Cards Container -->
+        <div id="mtf-signals-container" class="flex flex-col gap-2.5">
+          <!-- Populated dynamically by js/analyzer.js -->
+        </div>
+
+        <!-- Realistic Risk & Win-Rate Transparency Disclaimer -->
+        <div class="mt-auto pt-2 border-t border-[#1F2937] text-[10px] text-gray-500 leading-relaxed">
+          <strong class="text-gray-400">Institutional Risk Note:</strong> Even strict A+ multi-confluence systems target a realistic <strong class="text-gray-300">60%–75% win rate</strong> with <strong class="text-gray-300">1:4–1:6 Sniper R:R</strong> and <strong class="text-gray-300">+$8.00 break-even</strong> protection—never 99% guarantees.
+        </div>
+      </div>
+
+      <!-- Mode B: 5M/15M Sniper Entry Validator -->
+      <div class="terminal-card p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-[#1F2937] pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              Sniper Setup Validator
+            </h2>
+          </div>
+          <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-sky-500/15 text-sky-400 border border-sky-500/40">
+            MODE B • AUDIT
+          </span>
+        </div>
+
+        <form id="validate-signal-form" class="flex flex-col gap-2">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="val-direction" class="block text-[11px] text-gray-400 mb-1">Direction</label>
+              <select id="val-direction" class="terminal-input w-full px-2.5 py-1.5 rounded-lg text-xs font-bold">
+                <option value="BUY">BUY / LONG</option>
+                <option value="SELL">SELL / SHORT</option>
+              </select>
+            </div>
+            <div>
+              <label for="val-entry" class="block text-[11px] text-gray-400 mb-1">Entry Price</label>
+              <input id="val-entry" type="number" step="0.01" value="3633.00" class="terminal-input w-full px-2.5 py-1.5 rounded-lg text-xs font-mono-num" required />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="val-sl" class="block text-[11px] text-gray-400 mb-1">Stop Loss ($5.00)</label>
+              <input id="val-sl" type="number" step="0.01" value="3628.00" class="terminal-input w-full px-2.5 py-1.5 rounded-lg text-xs font-mono-num" required />
+            </div>
+            <div>
+              <label for="val-tp" class="block text-[11px] text-gray-400 mb-1">Take Profit ($20–$30)</label>
+              <input id="val-tp" type="number" step="0.01" value="3663.00" class="terminal-input w-full px-2.5 py-1.5 rounded-lg text-xs font-mono-num" required />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2 rounded-lg bg-[#1F2937] hover:bg-[#374151] border border-[#374151] hover:border-[#F59E0B]/60 text-xs font-bold uppercase tracking-wider text-white transition-colors">
+            Analyze My Signal
+          </button>
+        </form>
+
+        <!-- Sniper Audit Output -->
+        <div id="signal-audit-card" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="audit-verdict-badge" class="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+              A+ SNIPER VALIDATED
+            </span>
+            <span id="audit-rr-badge" class="text-xs font-mono-num font-bold text-[#10B981]">
+              R:R 1 : 6.00
+            </span>
+          </div>
+
+          <div id="audit-checks" class="flex flex-col gap-1 text-[11px]">
+            <!-- Populated by js/analyzer.js -->
+          </div>
+
+          <!-- Sniper Execution Warning Reminder -->
+          <div class="bg-[#F59E0B]/10 border border-[#F59E0B]/40 rounded px-2.5 py-2 text-[11px] text-[#F59E0B] leading-snug font-medium">
+            $5.00 SL requires 5M FVG / Liquidity Sweep precision — avoid entering during high-impact USD news or wide spreads.
+          </div>
+
+          <button id="save-audit-signal-btn" type="button" class="w-full py-1.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-[#F59E0B]/40 text-[11px] font-semibold text-gray-200 transition-colors">
+            Save Audited Signal to Log
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ======================================================= -->
+    <!-- BOTTOM FULL-WIDTH SECTION (12 COLS): ANALYZED SIGNALS LOG -->
+    <!-- ======================================================= -->
+    <section class="lg:col-span-12 terminal-card p-4 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+            Analyzed Signals Log
+          </h2>
+
+          <!-- Summary Stat Pills -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300">
+              Total Analyzed: <strong id="stat-total" class="font-mono-num text-white">0</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300">
+              TP Hit Rate: <strong id="stat-winrate" class="font-mono-num text-[#10B981]">0.0%</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300">
+              Avg AI Confidence: <strong id="stat-avg-conf" class="font-mono-num text-[#F59E0B]">0%</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Log Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="export-csv-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-xs font-semibold text-gray-200 transition-colors">
+            <svg class="w-3.5 h-3.5 text-[#F59E0B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Analyzed Signals Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-[#1F2937] text-[11px] uppercase tracking-wider text-gray-400 bg-[#0B0F19]">
+              <th class="py-2.5 px-3 font-semibold">Date / Time</th>
+              <th class="py-2.5 px-3 font-semibold">Mode</th>
+              <th class="py-2.5 px-3 font-semibold">Session</th>
+              <th class="py-2.5 px-3 font-semibold">Direction</th>
+              <th class="py-2.5 px-3 font-semibold text-center">AI Confidence</th>
+              <th class="py-2.5 px-3 font-semibold text-right">Entry</th>
+              <th class="py-2.5 px-3 font-semibold text-right">SL</th>
+              <th class="py-2.5 px-3 font-semibold text-right">TP1 / TP2</th>
+              <th class="py-2.5 px-3 font-semibold text-right">R:R</th>
+              <th class="py-2.5 px-3 font-semibold text-center">Status</th>
+              <th class="py-2.5 px-3 font-semibold text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="journal-tbody" class="divide-y divide-[#1F2937]">
+            <!-- Populated by js/journal.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- TradingView Advanced Chart Script -->
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/session.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/playbook.js"></script>
+  <script src="js/quant.js"></script>
+  <script src="js/analyzer.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+window.XAUApp = window.XAUApp || {};
+
+window.XAUApp.showToast = (message, type = 'info') => {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  const borderColor =
+    type === 'success'
+      ? 'border-[#10B981]/60 text-[#10B981]'
+      : type === 'error'
+      ? 'border-[#EF4444]/60 text-[#EF4444]'
+      : 'border-[#F59E0B]/60 text-[#F59E0B]';
+
+  toast.className = `toast-enter pointer-events-auto px-3.5 py-2.5 rounded-lg bg-[#111827] border ${borderColor} shadow-xl text-xs font-semibold flex items-center gap-2`;
+  toast.textContent = message;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => toast.remove(), 220);
+  }, 2600);
+};
+
+window.XAUApp.chart = (() => {
+  let currentInterval = '60';
+
+  function renderChart(interval = '60') {
+    currentInterval = interval;
+    const container = document.getElementById('tv_chart_container');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    if (typeof TradingView === 'undefined' || !TradingView.widget) {
+      container.innerHTML = `
+        <div class="w-full h-full flex flex-col items-center justify-center text-gray-400 text-xs gap-2">
+          <span>TradingView chart widget could not be loaded (offline or blocked).</span>
+        </div>
+      `;
+      return;
+    }
+
+    new TradingView.widget({
+      width: '100%',
+      height: 560,
+      symbol: 'OANDA:XAUUSD',
+      interval: currentInterval,
+      timezone: 'Etc/UTC',
+      theme: 'dark',
+      style: '1',
+      locale: 'en',
+      toolbar_bg: '#0B0F19',
+      enable_publishing: false,
+      allow_symbol_change: true,
+      hide_top_toolbar: false,
+      hide_side_toolbar: false,
+      withdateranges: true,
+      save_image: true,
+      container_id: 'tv_chart_container',
+      studies: [
+        { id: 'MAExp@tv-basicstudies', inputs: { length: 20 } },
+        { id: 'MAExp@tv-basicstudies', inputs: { length: 50 } },
+        'BB@tv-basicstudies'
+      ]
+    });
+  }
+
+  function init() {
+    renderChart('60');
+
+    const switcher = document.getElementById('interval-switcher');
+    if (switcher) {
+      switcher.querySelectorAll('.interval-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const interval = btn.dataset.interval;
+          switcher.querySelectorAll('.interval-btn').forEach((b) => {
+            b.className = 'interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors';
+          });
+          btn.className = 'interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded bg-[#F59E0B] text-[#0B0F19] transition-colors';
+          renderChart(interval);
+        });
+      });
+    }
+  }
+
+  return { init };
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+  window.XAUApp.session.init();
+  window.XAUApp.levels.init();
+  window.XAUApp.playbook.init();
+  window.XAUApp.analyzer.init();
+  window.XAUApp.journal.init();
+  window.XAUApp.chart.init();
+});
