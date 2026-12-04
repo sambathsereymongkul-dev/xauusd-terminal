@@ -404,36 +404,65 @@ window.XAUApp.analyzer = (() => {
       const card = document.createElement('div');
 
       if (strict && !sig.isAPlus) {
-        card.className = 'bg-[#0B0F19] border border-[#EF4444]/35 rounded-lg p-3 flex flex-col gap-2 flash-update';
-        const checksHtml = (sig.gateChecks || [])
-          .map(
-            (c) => `
-          <div class="flex items-start justify-between gap-2 text-[10px] ${
-            c.pass ? 'text-[#10B981]' : 'text-[#EF4444]'
-          }">
-            <span>${c.pass ? '✓' : '✕'} ${c.text}</span>
-            <span class="font-mono-num shrink-0 font-bold">${c.pts}</span>
-          </div>
-        `
-          )
-          .join('');
+        // Show signal with a clear Strict A+ Caution header instead of hiding levels
+        const isBuy = sig.bias === 'BUY';
+        const failedList = (sig.gateChecks || [])
+          .filter((c) => !c.pass)
+          .map((c) => c.text)
+          .join(' • ');
 
+        card.className = 'bg-[#0B0F19] border border-[#F59E0B]/40 rounded-lg p-2.5 flex flex-col gap-2 flash-update';
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">${sig.tfLabel}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40">
-                NO TRADE — WAIT FOR SETUP
-              </span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 shrink-0">${sig.tfLabel}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                isBuy
+                  ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+                  : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40'
+              }">${sig.bias}</span>
+              <span class="text-[11px] font-semibold text-gray-200 truncate">${sig.strategyName}</span>
             </div>
-            <span class="text-xs font-mono-num font-bold text-[#EF4444]">${sig.confidence}% / 85%</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 shrink-0">
+              ${sig.confidence}% CAUTION
+            </span>
           </div>
-          <div class="bg-[#111827] border border-[#1F2937] rounded p-2 flex flex-col gap-1">
-            ${checksHtml}
+
+          <div class="px-2 py-1 rounded bg-[#EF4444]/10 border border-[#EF4444]/30 text-[10px] text-[#EF4444]">
+            <strong>Below 85% A+ Gate:</strong> ${failedList || 'Wait for higher confluence'}
           </div>
-          <button type="button" class="mtf-override-btn w-full py-1 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[10px] font-semibold text-gray-300 hover:text-[#F59E0B] transition-colors">
-            Show ${sig.tf} Signal Anyway (Disable Strict Filter)
-          </button>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
+            <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+              <span class="text-gray-400">Entry:</span>
+              <span class="text-white font-bold">${sig.entry}</span>
+            </div>
+            <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+              <span class="text-gray-400">SL ($5):</span>
+              <span class="text-[#EF4444] font-bold">${sig.sl.toFixed(2)}</span>
+            </div>
+            <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+              <span class="text-gray-400">TP1 (1:4 • 75%):</span>
+              <span class="text-[#F59E0B] font-bold">${sig.tp1.toFixed(2)}</span>
+            </div>
+            <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+              <span class="text-gray-400">TP2 (1:6 • 25%):</span>
+              <span class="text-[#10B981] font-bold">${sig.tp2.toFixed(2)}</span>
+            </div>
+          </div>
+
+          <div class="px-2.5 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[10px] font-mono-num font-bold text-[#F59E0B] text-center">
+            Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$8.00 / 1:1.6 R:R)
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-copy-tf="${sig.tf}" class="mtf-copy-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-gray-500 text-[10px] font-semibold text-gray-300 transition-colors">
+              Copy Signal
+            </button>
+            <button type="button" data-save-tf="${sig.tf}" class="mtf-save-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-[#F59E0B]/40 text-[10px] font-semibold text-[#F59E0B] transition-colors">
+              Save to Log
+            </button>
+          </div>
         `;
         container.appendChild(card);
         return;
@@ -697,9 +726,14 @@ window.XAUApp.analyzer = (() => {
   }
 
   function init() {
+    const strictToggle = document.getElementById('strict-aplus-toggle');
+    const newsToggle = document.getElementById('news-blackout-toggle');
+    if (strictToggle) strictToggle.checked = false;
+    if (newsToggle) newsToggle.checked = false;
+
     document.getElementById('auto-analyze-btn')?.addEventListener('click', analyzeLiveNow);
-    document.getElementById('strict-aplus-toggle')?.addEventListener('change', rebuildSignalsFromLastData);
-    document.getElementById('news-blackout-toggle')?.addEventListener('change', rebuildSignalsFromLastData);
+    strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
+    newsToggle?.addEventListener('change', rebuildSignalsFromLastData);
     document.getElementById('validate-signal-form')?.addEventListener('submit', validateMySignal);
 
     document.getElementById('save-audit-signal-btn')?.addEventListener('click', () => {
