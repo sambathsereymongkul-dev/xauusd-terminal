@@ -185,6 +185,10 @@ window.XAUApp.quant = (() => {
     const sellPct = 100 - buyPct;
     const netDelta = buyVol - sellVol;
 
+    // 6. Taker Order-Flow Delta Confirmation (±15)
+    if (buyPct >= 55) score += 15;
+    else if (sellPct >= 55) score -= 15;
+
     let score = 0;
 
     // 1. EMA 20 / 50 Trend (±25)
@@ -193,11 +197,11 @@ window.XAUApp.quant = (() => {
     else if (ema20 < ema50 && price < ema20) score -= 25;
     else if (ema20 < ema50) score -= 12;
 
-    // 2. RSI(14) Momentum (±20)
-    if (rsi >= 55 && rsi <= 72) score += 20;
-    else if (rsi > 72) score -= 8; // Overbought pullback risk
-    else if (rsi <= 45 && rsi >= 28) score -= 20;
-    else if (rsi < 28) score += 8; // Oversold bounce risk
+    // 2. RSI(14) Momentum (±20) — avoid chasing oversold SELLs or overbought BUYs
+    if (rsi >= 55 && rsi <= 68) score += 20;
+    else if (rsi > 68) score -= 18; // Overbought: do NOT chase BUY at the top
+    else if (rsi <= 45 && rsi >= 34) score -= 20;
+    else if (rsi < 34) score += 18; // Oversold: do NOT chase SELL at the bottom
 
     // 3. BBMA / Mid-BB Position (±20)
     if (pat.bbmaBullReEntry) score += 20;

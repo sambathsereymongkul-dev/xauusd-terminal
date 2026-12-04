@@ -306,6 +306,13 @@
             <span class="text-[10px] text-gray-400">High-Impact USD News Blackout (NFP/CPI/FOMC)</span>
             <input id="news-blackout-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#EF4444] cursor-pointer rounded" />
           </label>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-[10px] font-semibold text-gray-300">Stop Loss Mode</span>
+            <select id="sl-mode-select" autocomplete="off" class="terminal-input px-2 py-0.5 rounded text-[10px] font-bold text-[#10B981]">
+              <option value="ATR" selected>ATR-Safe SL (Recommended)</option>
+              <option value="SNIPER">Tight $5.00 Sniper SL</option>
+            </select>
+          </div>
         </div>
 
         <!-- Multi-Timeframe Selector Tabs -->

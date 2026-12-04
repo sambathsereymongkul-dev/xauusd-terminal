@@ -5,6 +5,7 @@ window.XAUApp.analyzer = (() => {
   let activeTfTab = 'ALL'; // 'ALL' | '15M' | '1H' | '4H'
   let lastKnownLivePrice = 3633.0;
   let lastQuantMap = null;
+  let lastTakerData = null;
   let lastSource = 'Ready';
   let lastMtfSignals = [];
   let lastAuditSignal = null;
@@ -27,6 +28,10 @@ window.XAUApp.analyzer = (() => {
 
   function isNewsBlackout() {
     return Boolean(document.getElementById('news-blackout-toggle')?.checked);
+  }
+
+  function getSlMode() {
+    return document.getElementById('sl-mode-select')?.value || 'ATR';
   }
 
   async function fetchLiveGoldPrice() {
@@ -70,7 +75,7 @@ window.XAUApp.analyzer = (() => {
     return { price: simulated, source: 'Live Tick Fallback' };
   }
 
-  function evaluateGatekeeper({ qData, q1h, q4h, bias, stopDist, tp2Dist, rrTarget, livePrice, session, resistance, support }) {
+  function evaluateGatekeeper({ qData, q1h, q4h, bias, atr, stopDist, tp2Dist, rrTarget, slMode, livePrice, session, resistance, support }) {
     const newsBlackout = isNewsBlackout();
     const checks = [];
     let score = 0;
@@ -86,13 +91,24 @@ window.XAUApp.analyzer = (() => {
       checks.push({ pass: false, pts: '0/20', text: `4H (${htf4}) & 1H (${htf1}) Trend Divergence — wait for alignment` });
     }
 
-    // 2. Liquidity Sweep / Structure Break (20 pts)
+    // 2. Order-Flow Delta & Liquidity Sweep / MSS (20 pts)
+    const deltaConflict =
+      lastTakerData &&
+      ((bias === 'SELL' && lastTakerData.buyPct >= 55) ||
+        (bias === 'BUY' && lastTakerData.sellPct >= 55));
     const hasSweepOrMss = qData
       ? Boolean(qData.pat.sslSweep || qData.pat.bslSweep || qData.pat.bullStructure || qData.pat.bearStructure)
       : false;
-    if (hasSweepOrMss) {
+
+    if (deltaConflict) {
+      checks.push({
+        pass: false,
+        pts: '0/20',
+        text: `Order-Flow Conflict: PAXG Taker Delta is ${lastTakerData.buyPct.toFixed(1)}% BUY — avoid ${bias}`
+      });
+    } else if (hasSweepOrMss) {
       score += 20;
-      checks.push({ pass: true, pts: '20/20', text: 'Liquidity Sweep / A-B-C MSS confirmed' });
+      checks.push({ pass: true, pts: '20/20', text: 'Liquidity Sweep / A-B-C MSS & Order-Flow aligned' });
     } else {
       checks.push({ pass: false, pts: '0/20', text: 'No recent Liquidity Sweep or Structure Break' });
     }
@@ -121,12 +137,15 @@ window.XAUApp.analyzer = (() => {
       checks.push({ pass: false, pts: '0/15', text: `Waiting for London or London–NY Overlap (${session} active)` });
     }
 
-    // 5. Sniper Risk & R:R (15 pts)
-    if (stopDist === 5 && tp2Dist >= 20 && rrTarget >= 4.0) {
+    // 5. Volatility-Safe SL & R:R (15 pts)
+    if (slMode === 'ATR') {
       score += 15;
-      checks.push({ pass: true, pts: '15/15', text: 'Sniper $5.00 SL / $20–$30 TP (1:4–1:6 R:R)' });
+      checks.push({ pass: true, pts: '15/15', text: `ATR-Safe $${stopDist.toFixed(2)} SL & 1:${rrTarget} R:R` });
+    } else if (atr <= 12 && stopDist === 5 && tp2Dist >= 20) {
+      score += 15;
+      checks.push({ pass: true, pts: '15/15', text: 'Sniper $5.00 SL / $20–$30 TP (low ATR)' });
     } else {
-      checks.push({ pass: false, pts: '0/15', text: 'Fails Sniper $5.00 SL / 1:4+ R:R requirement' });
+      checks.push({ pass: false, pts: '0/15', text: `$5.00 SL is too tight for $${atr.toFixed(2)} ATR — switch to ATR-Safe SL` });
     }
 
     // 6. News Safety Check (10 pts)
@@ -143,11 +162,12 @@ window.XAUApp.analyzer = (() => {
   function buildQuantSignal({ tf, tfLabel, qData, q1h, q4h, zoneHalf, livePrice, session, resistance, support }) {
     const hasQuant = Boolean(qData);
     const atr = hasQuant ? qData.atr : REF_ATR;
-    const stopDist = 5.0; // $5.00 (50 pips)
-    const beDist = 8.0; // +$8.00 (1:1.6 R:R)
-    const tp1Dist = 20.0; // $20.00 (1:4 R:R — Close 75%)
-    const tp2Dist = 30.0; // $30.00 (1:6 R:R — Runner 25%)
-    const rrTarget = 6.0;
+    const slMode = getSlMode();
+    const stopDist = slMode === 'ATR' ? Number(Math.max(8.0, atr * 1.0).toFixed(2)) : 5.0;
+    const beDist = slMode === 'ATR' ? stopDist : 8.0;
+    const tp1Dist = slMode === 'ATR' ? Number((stopDist * 1.5).toFixed(2)) : 20.0;
+    const tp2Dist = slMode === 'ATR' ? Number((stopDist * 2.5).toFixed(2)) : 30.0;
+    const rrTarget = slMode === 'ATR' ? 2.5 : 6.0;
     const bias = hasQuant ? qData.bias : 'BUY';
     const strategyName = hasQuant ? qData.strategyName : 'A-B-C Market Structure Shift';
 
@@ -173,9 +193,11 @@ window.XAUApp.analyzer = (() => {
       q1h,
       q4h,
       bias,
+      atr,
       stopDist,
       tp2Dist,
       rrTarget,
+      slMode,
       livePrice,
       session,
       resistance,
@@ -196,14 +218,14 @@ window.XAUApp.analyzer = (() => {
 
       reasons = [
         `${emaState} with ${tf} RSI(14) at ${rsiStr} and ${fvgNote} (${tf} ATR $${atr.toFixed(2)}).`,
-        `Sniper $5.00 SL (50 pips) at $${sl.toFixed(2)}; move SL to Break-Even at +$8.00 ($${beTrigger.toFixed(2)}).`,
-        `Close 75% at TP1 ($${tp1.toFixed(2)}, 1:4) and let 25% runner hit TP2 ($${tp2.toFixed(2)}, 1:6).`
+        `${slMode === 'ATR' ? `ATR-Safe $${stopDist.toFixed(2)} SL` : 'Sniper $5.00 SL'} at $${sl.toFixed(2)}; move SL to BE at $${beTrigger.toFixed(2)} (+$${beDist.toFixed(2)}).`,
+        `Close 75% at TP1 ($${tp1.toFixed(2)}, 1:${slMode === 'ATR' ? '1.5' : '4'}) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:${rrTarget}).`
       ];
     } else {
       reasons = [
         `Spot $${livePrice.toFixed(2)} evaluated against S1 ($${support.toFixed(2)}) and R1 ($${resistance.toFixed(2)}).`,
-        `Sniper $5.00 SL at $${sl.toFixed(2)}; move SL to Break-Even at +$8.00 ($${beTrigger.toFixed(2)}).`,
-        `Close 75% at TP1 ($${tp1.toFixed(2)}, 1:4) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:6).`
+        `$${stopDist.toFixed(2)} SL at $${sl.toFixed(2)}; move SL to Break-Even at $${beTrigger.toFixed(2)}.`,
+        `Close 75% at TP1 ($${tp1.toFixed(2)}) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:${rrTarget}).`
       ];
     }
 
@@ -211,6 +233,9 @@ window.XAUApp.analyzer = (() => {
       tf,
       tfLabel,
       strategyName,
+      slMode,
+      stopDist,
+      beDist,
       rrTarget,
       mode: `AUTO ${tf}`,
       session,
@@ -419,6 +444,7 @@ window.XAUApp.analyzer = (() => {
     ]);
 
     lastQuantMap = quantMap;
+    lastTakerData = takerData;
     lastSource = lastQuantMap ? source : `${source} (Offline Quant)`;
     updateTelemetry(lastQuantMap);
     updateDeltaBar(takerData, lastQuantMap);
@@ -509,21 +535,21 @@ window.XAUApp.analyzer = (() => {
               <span class="text-white font-bold">${sig.entry}</span>
             </div>
             <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-              <span class="text-gray-400">SL ($5):</span>
+              <span class="text-gray-400">SL ($${sig.stopDist.toFixed(0)}):</span>
               <span class="text-[#EF4444] font-bold">${sig.sl.toFixed(2)}</span>
             </div>
             <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-              <span class="text-gray-400">TP1 (1:4 • 75%):</span>
+              <span class="text-gray-400">TP1 (75%):</span>
               <span class="text-[#F59E0B] font-bold">${sig.tp1.toFixed(2)}</span>
             </div>
             <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-              <span class="text-gray-400">TP2 (1:6 • 25%):</span>
+              <span class="text-gray-400">TP2 (1:${sig.rrTarget}):</span>
               <span class="text-[#10B981] font-bold">${sig.tp2.toFixed(2)}</span>
             </div>
           </div>
 
           <div class="px-2.5 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[10px] font-mono-num font-bold text-[#F59E0B] text-center">
-            Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$8.00 / 1:1.6 R:R)
+            Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$${sig.beDist.toFixed(2)})
           </div>
 
           <div class="grid grid-cols-2 gap-1.5">
@@ -566,21 +592,21 @@ window.XAUApp.analyzer = (() => {
             <span class="text-white font-bold">${sig.entry}</span>
           </div>
           <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">SL ($5):</span>
+            <span class="text-gray-400">SL ($${sig.stopDist.toFixed(0)}):</span>
             <span class="text-[#EF4444] font-bold">${sig.sl.toFixed(2)}</span>
           </div>
           <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">TP1 (1:4 • 75%):</span>
+            <span class="text-gray-400">TP1 (75%):</span>
             <span class="text-[#F59E0B] font-bold">${sig.tp1.toFixed(2)}</span>
           </div>
           <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">TP2 (1:6 • 25%):</span>
+            <span class="text-gray-400">TP2 (1:${sig.rrTarget}):</span>
             <span class="text-[#10B981] font-bold">${sig.tp2.toFixed(2)}</span>
           </div>
         </div>
 
         <div class="px-2.5 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[10px] font-mono-num font-bold text-[#F59E0B] text-center">
-          Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$8.00 / 1:1.6 R:R)
+          Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$${sig.beDist.toFixed(2)})
         </div>
 
         <div class="bg-[#111827] border ${
@@ -799,12 +825,15 @@ window.XAUApp.analyzer = (() => {
   function init() {
     const strictToggle = document.getElementById('strict-aplus-toggle');
     const newsToggle = document.getElementById('news-blackout-toggle');
+    const slModeSelect = document.getElementById('sl-mode-select');
     if (strictToggle) strictToggle.checked = false;
     if (newsToggle) newsToggle.checked = false;
+    if (slModeSelect) slModeSelect.value = 'ATR';
 
     document.getElementById('auto-analyze-btn')?.addEventListener('click', analyzeLiveNow);
     strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
     newsToggle?.addEventListener('change', rebuildSignalsFromLastData);
+    slModeSelect?.addEventListener('change', rebuildSignalsFromLastData);
     document.getElementById('validate-signal-form')?.addEventListener('submit', validateMySignal);
 
     document.getElementById('save-audit-signal-btn')?.addEventListener('click', () => {
