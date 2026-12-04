@@ -271,80 +271,38 @@ window.XAUApp.quant = (() => {
     };
   }
 
-  function startLiveDeltaStream(onUpdate) {
-    let buyVol = 0;
-    let sellVol = 0;
-    let tradeCount = 0;
-    const recentTrades = [];
-    const MAX_WINDOW_MS = 60 * 1000; // Rolling 60-second live order flow window
+  async function fetchPaxgTakerDelta() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const url = 'https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1h&limit=5';
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const raw = await res.json();
+      if (!Array.isArray(raw) || raw.length === 0) return null;
 
-    function emit() {
-      const now = Date.now();
-      while (recentTrades.length > 0 && now - recentTrades[0].t > MAX_WINDOW_MS) {
-        const old = recentTrades.shift();
-        if (old.isSell) sellVol = Math.max(0, sellVol - old.q);
-        else buyVol = Math.max(0, buyVol - old.q);
-      }
-      const total = buyVol + sellVol;
-      const buyPct = total > 0 ? (buyVol / total) * 100 : 50;
+      let buyVol = 0;
+      let sellVol = 0;
+      raw.forEach((k) => {
+        const total = parseFloat(k[5]) || 0;
+        const takerBuy = parseFloat(k[9]) || 0;
+        const takerSell = Math.max(0, total - takerBuy);
+        buyVol += takerBuy;
+        sellVol += takerSell;
+      });
+
+      const totalVol = buyVol + sellVol;
+      const buyPct = totalVol > 0 ? (buyVol / totalVol) * 100 : 50;
       const sellPct = 100 - buyPct;
-      const netDelta = buyVol - sellVol;
-      if (typeof onUpdate === 'function') {
-        onUpdate({ buyVol, sellVol, buyPct, sellPct, netDelta, tradeCount, isLive: true });
-      }
+      const takerDelta = buyVol - sellVol;
+
+      return { buyVol, sellVol, buyPct, sellPct, takerDelta, source: 'PAXG TAKER DELTA (BINANCE)' };
+    } catch (_) {
+      clearTimeout(timer);
+      return null;
     }
-
-    function pushTrade(q, isBuyerMaker, t) {
-      if (!q || q <= 0) return;
-      tradeCount += 1;
-      if (isBuyerMaker) sellVol += q;
-      else buyVol += q;
-      recentTrades.push({ q, isSell: Boolean(isBuyerMaker), t: t || Date.now() });
-    }
-
-    // Seed immediately with last 100 real-time trades
-    fetch('https://api.binance.com/api/v3/aggTrades?symbol=PAXGUSDT&limit=100', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((trades) => {
-        if (Array.isArray(trades)) {
-          const now = Date.now();
-          trades.forEach((tr) => {
-            const age = now - (tr.T || now);
-            if (age <= MAX_WINDOW_MS * 5) {
-              pushTrade(parseFloat(tr.q), tr.m, now - Math.min(age, 30000));
-            }
-          });
-          emit();
-        }
-      })
-      .catch(() => {});
-
-    // Connect live WebSocket for tick-by-tick updates
-    let ws = null;
-    function connect() {
-      try {
-        ws = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@aggTrade');
-        ws.onmessage = (ev) => {
-          try {
-            const d = JSON.parse(ev.data);
-            pushTrade(parseFloat(d.q), d.m, d.T || Date.now());
-            emit();
-          } catch (_) {}
-        };
-        ws.onclose = () => {
-          setTimeout(connect, 3000);
-        };
-        ws.onerror = () => {
-          try {
-            ws.close();
-          } catch (_) {}
-        };
-      } catch (_) {}
-    }
-
-    connect();
-    setInterval(emit, 2000);
   }
 
-  return { runMultiTimeframeQuant, startLiveDeltaStream };
+  return { runMultiTimeframeQuant, fetchPaxgTakerDelta };
 })();

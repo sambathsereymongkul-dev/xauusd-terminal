@@ -347,21 +347,52 @@ window.XAUApp.analyzer = (() => {
     setTfVol('vol-4h', q4h);
   }
 
-  function updateLiveDeltaUI({ buyPct, sellPct, netDelta }) {
+  function updateDeltaBar(takerData, quantMap) {
+    const titleEl = document.getElementById('vol-delta-title');
     const buyPctEl = document.getElementById('vol-buy-pct');
     const sellPctEl = document.getElementById('vol-sell-pct');
     const barEl = document.getElementById('vol-buy-bar');
     const deltaEl = document.getElementById('vol-net-delta');
 
-    if (buyPctEl) buyPctEl.textContent = `${buyPct.toFixed(1)}%`;
-    if (sellPctEl) sellPctEl.textContent = `${sellPct.toFixed(1)}%`;
-    if (barEl) barEl.style.width = `${buyPct.toFixed(1)}%`;
-    if (deltaEl) {
-      const sign = netDelta >= 0 ? '+' : '';
-      deltaEl.textContent = `LIVE DELTA: ${sign}${netDelta.toFixed(2)}`;
-      deltaEl.className = `text-[10px] font-bold ${
-        netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
-      }`;
+    if (takerData) {
+      if (titleEl) {
+        titleEl.textContent = 'PAXG TAKER DELTA (BINANCE)';
+        titleEl.className = 'font-bold text-[#F59E0B] uppercase tracking-wider';
+      }
+      if (buyPctEl) buyPctEl.textContent = `${takerData.buyPct.toFixed(1)}%`;
+      if (sellPctEl) sellPctEl.textContent = `${takerData.sellPct.toFixed(1)}%`;
+      if (barEl) barEl.style.width = `${takerData.buyPct.toFixed(1)}%`;
+      if (deltaEl) {
+        const sign = takerData.takerDelta >= 0 ? '+' : '';
+        deltaEl.textContent = `Delta: ${sign}${takerData.takerDelta.toFixed(2)}`;
+        deltaEl.className = `font-bold ${
+          takerData.takerDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+        }`;
+      }
+    } else {
+      // Fallback: calculate Technical Confluence Bias from RSI, EMA 20/50, and ATR
+      if (titleEl) {
+        titleEl.textContent = 'TECHNICAL CONFLUENCE BIAS';
+        titleEl.className = 'font-bold text-sky-400 uppercase tracking-wider';
+      }
+      const q1h = quantMap?.['1H'];
+      const q4h = quantMap?.['4H'];
+      let bullPct = 50;
+      if (q1h || q4h) {
+        const avgScore = ((q1h?.score || 0) + (q4h?.score || 0)) / (q1h && q4h ? 2 : 1);
+        bullPct = Math.max(15, Math.min(85, 50 + avgScore * 0.45));
+      }
+      const bearPct = 100 - bullPct;
+      if (buyPctEl) buyPctEl.textContent = `${bullPct.toFixed(1)}%`;
+      if (sellPctEl) sellPctEl.textContent = `${bearPct.toFixed(1)}%`;
+      if (barEl) barEl.style.width = `${bullPct.toFixed(1)}%`;
+      if (deltaEl) {
+        const label = bullPct >= 55 ? 'BULLISH BIAS' : bullPct <= 45 ? 'BEARISH BIAS' : 'NEUTRAL';
+        deltaEl.textContent = label;
+        deltaEl.className = `font-bold ${
+          bullPct >= 55 ? 'text-[#10B981]' : bullPct <= 45 ? 'text-[#EF4444]' : 'text-gray-300'
+        }`;
+      }
     }
   }
 
@@ -378,12 +409,19 @@ window.XAUApp.analyzer = (() => {
       window.XAUApp.levels.syncFromLivePrice(livePrice);
     }
 
-    lastQuantMap = window.XAUApp.quant?.runMultiTimeframeQuant
-      ? await window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
-      : null;
+    const [quantMap, takerData] = await Promise.all([
+      window.XAUApp.quant?.runMultiTimeframeQuant
+        ? window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
+        : Promise.resolve(null),
+      window.XAUApp.quant?.fetchPaxgTakerDelta
+        ? window.XAUApp.quant.fetchPaxgTakerDelta()
+        : Promise.resolve(null)
+    ]);
 
+    lastQuantMap = quantMap;
     lastSource = lastQuantMap ? source : `${source} (Offline Quant)`;
     updateTelemetry(lastQuantMap);
+    updateDeltaBar(takerData, lastQuantMap);
     rebuildSignalsFromLastData();
 
     if (btn) btn.disabled = false;
@@ -786,10 +824,6 @@ window.XAUApp.analyzer = (() => {
 
     renderMtfTabs();
     analyzeLiveNow();
-
-    if (window.XAUApp.quant?.startLiveDeltaStream) {
-      window.XAUApp.quant.startLiveDeltaStream(updateLiveDeltaUI);
-    }
   }
 
   return { init, analyzeLiveNow, validateMySignal };
