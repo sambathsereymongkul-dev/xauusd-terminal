@@ -181,6 +181,32 @@
         </div>
       </div>
 
+      <!-- Live EMA Trend Matrix (EMA 20 / EMA 50 / EMA 200) -->
+      <div class="terminal-card p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+              Live EMA Trend Matrix (EMA 20 • EMA 50 • EMA 200)
+            </h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="ema-cross-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+              LOADING...
+            </span>
+            <div id="ema-tf-tabs" class="flex items-center gap-1 bg-[#0B0F19] p-0.5 rounded border border-[#1F2937]">
+              <button type="button" data-ema-tf="15M" class="ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold text-gray-400 hover:text-white transition-colors">15M</button>
+              <button type="button" data-ema-tf="1H" class="ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold bg-[#F59E0B] text-[#0B0F19] transition-colors">1H</button>
+              <button type="button" data-ema-tf="4H" class="ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold text-gray-400 hover:text-white transition-colors">4H</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ema-matrix-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Populated by js/analyzer.js -->
+        </div>
+      </div>
+
       <!-- All-Strategy Rules & Confluence Engine -->
       <div class="terminal-card p-4 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-2.5">

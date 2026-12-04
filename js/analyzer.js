@@ -3,6 +3,7 @@ window.XAUApp = window.XAUApp || {};
 window.XAUApp.analyzer = (() => {
   const REF_ATR = 8.0; // Fallback 1H ATR if offline
   let activeTfTab = 'ALL'; // 'ALL' | '15M' | '1H' | '4H'
+  let activeEmaTf = '1H'; // '15M' | '1H' | '4H'
   let lastKnownLivePrice = 3633.0;
   let lastQuantMap = null;
   let lastTakerData = null;
@@ -421,6 +422,73 @@ window.XAUApp.analyzer = (() => {
     setTfVol('vol-15m', q15m);
     setTfVol('vol-1h', q1h);
     setTfVol('vol-4h', q4h);
+
+    renderEmaMatrix();
+  }
+
+  function renderEmaMatrix() {
+    const grid = document.getElementById('ema-matrix-grid');
+    const badge = document.getElementById('ema-cross-badge');
+    if (!grid) return;
+
+    const q = lastQuantMap?.[activeEmaTf];
+    if (!q) {
+      grid.innerHTML = `<div class="col-span-3 text-center py-4 text-xs text-gray-500">Fetching live EMA 20 / 50 / 200...</div>`;
+      return;
+    }
+
+    const isGolden = q.ema20 >= q.ema50;
+    if (badge) {
+      badge.textContent = isGolden
+        ? `${activeEmaTf} GOLDEN CROSS (20 > 50)`
+        : `${activeEmaTf} DEATH CROSS (20 < 50)`;
+      badge.className = isGolden
+        ? 'px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+        : 'px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+    }
+
+    const spot = q.price;
+    const emas = [
+      { label: 'EMA 20 (Fast)', val: q.ema20, color: 'text-[#F59E0B]', border: 'border-[#F59E0B]/30' },
+      { label: 'EMA 50 (Medium)', val: q.ema50, color: 'text-sky-400', border: 'border-sky-500/30' },
+      { label: 'EMA 200 (Macro)', val: q.ema200, color: 'text-purple-400', border: 'border-purple-500/30' }
+    ];
+
+    grid.innerHTML = '';
+    emas.forEach((item) => {
+      const diff = spot - item.val;
+      const above = diff >= 0;
+      const card = document.createElement('div');
+      card.className = `bg-[#0B0F19] border ${item.border} rounded-lg p-3 flex flex-col gap-1.5 flash-update`;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider ${item.color}">${item.label}</span>
+          <button type="button" data-copy-ema="${item.val.toFixed(2)}" class="ema-copy-btn px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[10px] text-gray-300 hover:text-[#F59E0B] transition-colors">
+            Copy
+          </button>
+        </div>
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-base font-bold font-mono-num text-white">$${item.val.toFixed(2)}</span>
+          <span class="text-[11px] font-mono-num font-semibold ${above ? 'text-[#10B981]' : 'text-[#EF4444]'}">
+            ${above ? '▲ Above' : '▼ Below'} (${above ? '+' : ''}${diff.toFixed(2)})
+          </span>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    grid.querySelectorAll('.ema-copy-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const val = e.currentTarget.dataset.copyEma;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).catch(() => {});
+        }
+        if (window.XAUApp.showToast) {
+          window.XAUApp.showToast(`Copied EMA level $${val}`, 'info');
+        }
+      });
+    });
   }
 
   function updateDeltaBar(takerData, quantMap) {
@@ -899,6 +967,17 @@ window.XAUApp.analyzer = (() => {
         activeTfTab = btn.dataset.tf;
         renderMtfTabs();
         renderMtfSignals();
+      });
+    });
+
+    document.querySelectorAll('.ema-tf-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeEmaTf = btn.dataset.emaTf;
+        document.querySelectorAll('.ema-tf-tab').forEach((b) => {
+          b.className = 'ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold text-gray-400 hover:text-white transition-colors';
+        });
+        btn.className = 'ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold bg-[#F59E0B] text-[#0B0F19] transition-colors';
+        renderEmaMatrix();
       });
     });
 

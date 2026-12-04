@@ -1,7 +1,7 @@
 window.XAUApp = window.XAUApp || {};
 
 window.XAUApp.quant = (() => {
-  async function fetchKlines(interval, limit = 80) {
+  async function fetchKlines(interval, limit = 220) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
@@ -171,6 +171,7 @@ window.XAUApp.quant = (() => {
     const price = closes[closes.length - 1];
     const ema20 = calcEMA(closes, 20);
     const ema50 = calcEMA(closes, 50);
+    const ema200 = calcEMA(closes, 200);
     const bb = calcBB(closes, 20, 2);
     const rsi = calcRSI(closes, 14);
     const atr = calcATR(calibrated, 14);
@@ -241,6 +242,7 @@ window.XAUApp.quant = (() => {
       price,
       ema20,
       ema50,
+      ema200,
       bb,
       rsi,
       atr,
@@ -261,9 +263,9 @@ window.XAUApp.quant = (() => {
 
   async function runMultiTimeframeQuant(liveSpot) {
     const [c15, c1h, c4h] = await Promise.all([
-      fetchKlines('15m', 80),
-      fetchKlines('1h', 80),
-      fetchKlines('4h', 80)
+      fetchKlines('15m', 220),
+      fetchKlines('1h', 220),
+      fetchKlines('4h', 220)
     ]);
 
     if (!c15 && !c1h && !c4h) return null;
