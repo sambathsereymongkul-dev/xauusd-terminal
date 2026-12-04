@@ -279,9 +279,12 @@
         <!-- Live Buy / Sell Volume Pressure Meter -->
         <div id="volume-pressure-box" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5 flex flex-col gap-1.5">
           <div class="flex items-center justify-between text-[11px] font-mono-num">
-            <span class="font-bold text-[#10B981]">BUY VOL <span id="vol-buy-pct">--%</span></span>
-            <span id="vol-net-delta" class="text-[10px] text-gray-400">Delta: --</span>
-            <span class="font-bold text-[#EF4444]"><span id="vol-sell-pct">--%</span> SELL VOL</span>
+            <span class="font-bold text-[#10B981]">BUY <span id="vol-buy-pct">--%</span></span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
+              <span id="vol-net-delta" class="text-[10px] font-bold text-gray-300">LIVE DELTA: --</span>
+            </span>
+            <span class="font-bold text-[#EF4444]"><span id="vol-sell-pct">--%</span> SELL</span>
           </div>
           <div class="w-full h-2 bg-[#EF4444]/80 rounded-full overflow-hidden flex border border-[#1F2937]">
             <div id="vol-buy-bar" class="h-full bg-[#10B981] transition-all duration-300" style="width: 50%"></div>

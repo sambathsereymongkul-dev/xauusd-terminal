@@ -331,27 +331,8 @@ window.XAUApp.analyzer = (() => {
       }`;
     }
 
-    // Update Live Buy / Sell Volume Pressure Meter
+    // Update 15M / 1H / 4H Volume Breakdown Pills
     const q15m = quantMap?.['15M'];
-    const v1h = q1h?.volumeStats;
-    if (v1h) {
-      const buyPctEl = document.getElementById('vol-buy-pct');
-      const sellPctEl = document.getElementById('vol-sell-pct');
-      const barEl = document.getElementById('vol-buy-bar');
-      const deltaEl = document.getElementById('vol-net-delta');
-
-      if (buyPctEl) buyPctEl.textContent = `${v1h.buyPct.toFixed(1)}%`;
-      if (sellPctEl) sellPctEl.textContent = `${v1h.sellPct.toFixed(1)}%`;
-      if (barEl) barEl.style.width = `${v1h.buyPct.toFixed(1)}%`;
-      if (deltaEl) {
-        const sign = v1h.netDelta >= 0 ? '+' : '';
-        deltaEl.textContent = `1H Delta: ${sign}${v1h.netDelta.toFixed(1)}`;
-        deltaEl.className = `text-[10px] font-bold ${
-          v1h.netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
-        }`;
-      }
-    }
-
     const setTfVol = (elId, q) => {
       const el = document.getElementById(elId);
       if (!el || !q?.volumeStats) return;
@@ -364,6 +345,24 @@ window.XAUApp.analyzer = (() => {
     setTfVol('vol-15m', q15m);
     setTfVol('vol-1h', q1h);
     setTfVol('vol-4h', q4h);
+  }
+
+  function updateLiveDeltaUI({ buyPct, sellPct, netDelta }) {
+    const buyPctEl = document.getElementById('vol-buy-pct');
+    const sellPctEl = document.getElementById('vol-sell-pct');
+    const barEl = document.getElementById('vol-buy-bar');
+    const deltaEl = document.getElementById('vol-net-delta');
+
+    if (buyPctEl) buyPctEl.textContent = `${buyPct.toFixed(1)}%`;
+    if (sellPctEl) sellPctEl.textContent = `${sellPct.toFixed(1)}%`;
+    if (barEl) barEl.style.width = `${buyPct.toFixed(1)}%`;
+    if (deltaEl) {
+      const sign = netDelta >= 0 ? '+' : '';
+      deltaEl.textContent = `LIVE DELTA: ${sign}${netDelta.toFixed(2)}`;
+      deltaEl.className = `text-[10px] font-bold ${
+        netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+      }`;
+    }
   }
 
   async function analyzeLiveNow() {
@@ -787,6 +786,10 @@ window.XAUApp.analyzer = (() => {
 
     renderMtfTabs();
     analyzeLiveNow();
+
+    if (window.XAUApp.quant?.startLiveDeltaStream) {
+      window.XAUApp.quant.startLiveDeltaStream(updateLiveDeltaUI);
+    }
   }
 
   return { init, analyzeLiveNow, validateMySignal };
