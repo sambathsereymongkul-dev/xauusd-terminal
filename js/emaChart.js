@@ -112,13 +112,16 @@ window.XAUApp.emaChart = (() => {
     const e50 = computeEmaSeries(candles, 50);
     const e200 = computeEmaSeries(candles, 200);
 
-    // Detect EMA 20 / EMA 50 crossover BUY & SELL arrows
+    // Detect EMA 20 / EMA 50 crossovers AND EMA 20 trend-reclaim BUY / SELL arrows
     const markers = [];
-    for (let i = 1; i < candles.length; i++) {
+    let lastMarkerIdx = -10;
+    for (let i = 2; i < candles.length; i++) {
       const prev20 = e20[i - 1].value;
       const prev50 = e50[i - 1].value;
       const curr20 = e20[i].value;
       const curr50 = e50[i].value;
+      const prevClose = candleData[i - 1].close;
+      const currClose = candleData[i].close;
 
       if (prev20 <= prev50 && curr20 > curr50) {
         markers.push({
@@ -128,6 +131,7 @@ window.XAUApp.emaChart = (() => {
           shape: 'arrowUp',
           text: 'BUY'
         });
+        lastMarkerIdx = i;
       } else if (prev20 >= prev50 && curr20 < curr50) {
         markers.push({
           time: candleData[i].time,
@@ -136,6 +140,28 @@ window.XAUApp.emaChart = (() => {
           shape: 'arrowDown',
           text: 'SELL'
         });
+        lastMarkerIdx = i;
+      } else if (i - lastMarkerIdx >= 10) {
+        // EMA 20 trend-continuation reclaim in direction of EMA 20/50 trend
+        if (curr20 > curr50 && prevClose <= prev20 && currClose > curr20) {
+          markers.push({
+            time: candleData[i].time,
+            position: 'belowBar',
+            color: '#10B981',
+            shape: 'arrowUp',
+            text: 'BUY'
+          });
+          lastMarkerIdx = i;
+        } else if (curr20 < curr50 && prevClose >= prev20 && currClose < curr20) {
+          markers.push({
+            time: candleData[i].time,
+            position: 'aboveBar',
+            color: '#EF4444',
+            shape: 'arrowDown',
+            text: 'SELL'
+          });
+          lastMarkerIdx = i;
+        }
       }
     }
 
