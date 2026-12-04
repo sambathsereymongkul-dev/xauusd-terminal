@@ -569,6 +569,10 @@ window.XAUApp.analyzer = (() => {
     updateDeltaBar(takerData, lastQuantMap);
     rebuildSignalsFromLastData();
 
+    if (window.XAUApp.emaChart?.updateFromQuant) {
+      window.XAUApp.emaChart.updateFromQuant(lastQuantMap, livePrice);
+    }
+
     if (btn) btn.disabled = false;
     if (btnLabel) btnLabel.textContent = 'Analyze Live XAU/USD Now';
 

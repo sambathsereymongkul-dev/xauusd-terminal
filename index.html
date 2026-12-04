@@ -142,21 +142,45 @@
               Live Price Action — OANDA:XAUUSD
             </h2>
             <span class="text-[11px] text-gray-400 hidden sm:inline">
-              (EMA 20 • EMA 50 • Bollinger Bands)
+              (EMA 20 • EMA 50 • EMA 200 • BUY/SELL)
             </span>
           </div>
 
-          <!-- Quick Interval Switcher (15, 60, 240, D) -->
-          <div class="flex items-center gap-1 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]" id="interval-switcher">
-            <button data-interval="15" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">15m</button>
-            <button data-interval="60" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded bg-[#F59E0B] text-[#0B0F19] transition-colors">1H</button>
-            <button data-interval="240" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">4H</button>
-            <button data-interval="D" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">1D</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Chart Mode Switcher -->
+            <div class="flex items-center gap-1 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]" id="chart-mode-switcher">
+              <button type="button" data-chart-mode="ema" class="chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 transition-colors">
+                EMA BUY/SELL
+              </button>
+              <button type="button" data-chart-mode="tv" class="chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded text-gray-400 hover:text-white border border-transparent transition-colors">
+                TradingView
+              </button>
+            </div>
+
+            <!-- Quick Interval Switcher (15, 60, 240, D) -->
+            <div class="flex items-center gap-1 bg-[#0B0F19] p-1 rounded-lg border border-[#1F2937]" id="interval-switcher">
+              <button data-interval="15" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">15m</button>
+              <button data-interval="60" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded bg-[#F59E0B] text-[#0B0F19] transition-colors">1H</button>
+              <button data-interval="240" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">4H</button>
+              <button data-interval="D" class="interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">1D</button>
+            </div>
           </div>
         </div>
 
-        <!-- TradingView Container (560px height, full width) -->
-        <div id="tv_chart_container" class="w-full h-[560px] bg-[#0B0F19]"></div>
+        <!-- EMA BUY/SELL Interactive Chart Container (560px height) -->
+        <div id="ema_chart_wrapper" class="relative w-full h-[560px] bg-[#0B0F19]">
+          <div id="ema-chart-legend" class="absolute top-2.5 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-2 text-[11px] font-mono-num bg-[#0B0F19]/85 backdrop-blur-sm px-2.5 py-1 rounded border border-[#1F2937]">
+            <span class="font-bold text-white">XAU/USD</span>
+            <span class="text-[#F59E0B]">EMA20: <strong id="leg-ema20">--</strong></span>
+            <span class="text-sky-400">EMA50: <strong id="leg-ema50">--</strong></span>
+            <span class="text-purple-400">EMA200: <strong id="leg-ema200">--</strong></span>
+            <span id="leg-ema-signal" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981]">--</span>
+          </div>
+          <div id="ema_chart_container" class="w-full h-full"></div>
+        </div>
+
+        <!-- TradingView Container (560px height, hidden by default when EMA BUY/SELL is active) -->
+        <div id="tv_chart_container" class="hidden w-full h-[560px] bg-[#0B0F19]"></div>
       </div>
 
       <!-- Key Price Levels Reference Strip -->
@@ -508,14 +532,16 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- TradingView Advanced Chart Script -->
+  <!-- TradingView Advanced Chart & Lightweight Charts Scripts -->
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+  <script type="text/javascript" src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
   <!-- Modular Application Scripts -->
   <script src="js/session.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/playbook.js"></script>
   <script src="js/quant.js"></script>
+  <script src="js/emaChart.js"></script>
   <script src="js/analyzer.js"></script>
   <script src="js/journal.js"></script>
   <script src="js/app.js"></script>

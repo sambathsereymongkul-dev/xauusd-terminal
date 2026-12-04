@@ -250,6 +250,7 @@ window.XAUApp.quant = (() => {
       score,
       bias,
       strategyName,
+      candles: calibrated,
       volumeStats: {
         totalVol,
         buyVol,
@@ -310,5 +311,5 @@ window.XAUApp.quant = (() => {
     }
   }
 
-  return { runMultiTimeframeQuant, fetchPaxgTakerDelta };
+  return { runMultiTimeframeQuant, fetchPaxgTakerDelta, fetchKlines };
 })();

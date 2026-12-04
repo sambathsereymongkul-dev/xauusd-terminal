@@ -26,8 +26,10 @@ window.XAUApp.showToast = (message, type = 'info') => {
 
 window.XAUApp.chart = (() => {
   let currentInterval = '60';
+  let currentMode = 'ema'; // 'ema' | 'tv'
+  let tvRendered = false;
 
-  function renderChart(interval = '60') {
+  function renderTvChart(interval = '60') {
     currentInterval = interval;
     const container = document.getElementById('tv_chart_container');
     if (!container) return;
@@ -66,24 +68,62 @@ window.XAUApp.chart = (() => {
         'BB@tv-basicstudies'
       ]
     });
+    tvRendered = true;
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    const emaWrap = document.getElementById('ema_chart_wrapper');
+    const tvWrap = document.getElementById('tv_chart_container');
+
+    document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
+      const m = btn.dataset.chartMode;
+      if (m === mode) {
+        btn.className = 'chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 transition-colors';
+      } else {
+        btn.className = 'chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded text-gray-400 hover:text-white border border-transparent transition-colors';
+      }
+    });
+
+    if (mode === 'ema') {
+      emaWrap?.classList.remove('hidden');
+      tvWrap?.classList.add('hidden');
+      window.XAUApp.emaChart?.resize();
+    } else {
+      emaWrap?.classList.add('hidden');
+      tvWrap?.classList.remove('hidden');
+      if (!tvRendered) renderTvChart(currentInterval);
+    }
   }
 
   function init() {
-    renderChart('60');
+    const modeSwitcher = document.getElementById('chart-mode-switcher');
+    if (modeSwitcher) {
+      modeSwitcher.querySelectorAll('.chart-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMode(btn.dataset.chartMode));
+      });
+    }
 
     const switcher = document.getElementById('interval-switcher');
     if (switcher) {
       switcher.querySelectorAll('.interval-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const interval = btn.dataset.interval;
+          currentInterval = interval;
           switcher.querySelectorAll('.interval-btn').forEach((b) => {
             b.className = 'interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors';
           });
           btn.className = 'interval-btn px-2.5 py-1 text-xs font-mono-num font-semibold rounded bg-[#F59E0B] text-[#0B0F19] transition-colors';
-          renderChart(interval);
+          if (currentMode === 'ema') {
+            window.XAUApp.emaChart?.setIntervalAndRender(interval);
+          } else {
+            renderTvChart(interval);
+          }
         });
       });
     }
+
+    setMode('ema');
   }
 
   return { init };
