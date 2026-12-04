@@ -112,9 +112,9 @@ window.XAUApp.emaChart = (() => {
     const e50 = computeEmaSeries(candles, 50);
     const e200 = computeEmaSeries(candles, 200);
 
-    // Detect EMA 20 / EMA 50 crossovers AND EMA 20 trend-reclaim BUY / SELL arrows
+    // Detect EMA 20/50 crossovers AND Price vs EMA 20 momentum cross BUY / SELL arrows
     const markers = [];
-    let lastMarkerIdx = -10;
+    let lastMarkerIdx = -8;
     for (let i = 2; i < candles.length; i++) {
       const prev20 = e20[i - 1].value;
       const prev50 = e50[i - 1].value;
@@ -141,9 +141,8 @@ window.XAUApp.emaChart = (() => {
           text: 'SELL'
         });
         lastMarkerIdx = i;
-      } else if (i - lastMarkerIdx >= 10) {
-        // EMA 20 trend-continuation reclaim in direction of EMA 20/50 trend
-        if (curr20 > curr50 && prevClose <= prev20 && currClose > curr20) {
+      } else if (i - lastMarkerIdx >= 8) {
+        if (prevClose <= prev20 && currClose > curr20) {
           markers.push({
             time: candleData[i].time,
             position: 'belowBar',
@@ -152,7 +151,7 @@ window.XAUApp.emaChart = (() => {
             text: 'BUY'
           });
           lastMarkerIdx = i;
-        } else if (curr20 < curr50 && prevClose >= prev20 && currClose < curr20) {
+        } else if (prevClose >= prev20 && currClose < curr20) {
           markers.push({
             time: candleData[i].time,
             position: 'aboveBar',
@@ -173,11 +172,27 @@ window.XAUApp.emaChart = (() => {
 
     chart.timeScale().fitContent();
 
-    // Update top-left chart legend
+    // Update top-left chart legend based on live Price vs EMA 20 & EMA 50
+    const lastClose = candleData[candleData.length - 1]?.close || 0;
     const last20 = e20[e20.length - 1]?.value || 0;
     const last50 = e50[e50.length - 1]?.value || 0;
     const last200 = e200[e200.length - 1]?.value || 0;
-    const isBuy = last20 >= last50;
+
+    let sigText = 'EMA SELL';
+    let sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+
+    if (lastClose > last20 && last20 >= last50) {
+      sigText = 'STRONG BUY (P > 20 > 50)';
+      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+    } else if (lastClose > last20) {
+      sigText = 'BUY RECLAIM (P > EMA20)';
+      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+    } else if (lastClose < last20 && last20 > last50) {
+      sigText = 'PULLBACK (P < EMA20)';
+      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40';
+    } else {
+      sigText = 'STRONG SELL (P < 20 < 50)';
+    }
 
     const l20 = document.getElementById('leg-ema20');
     const l50 = document.getElementById('leg-ema50');
@@ -188,10 +203,8 @@ window.XAUApp.emaChart = (() => {
     if (l50) l50.textContent = `$${last50.toFixed(2)}`;
     if (l200) l200.textContent = `$${last200.toFixed(2)}`;
     if (lSig) {
-      lSig.textContent = isBuy ? 'EMA BUY (20 > 50)' : 'EMA SELL (20 < 50)';
-      lSig.className = isBuy
-        ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
-        : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+      lSig.textContent = sigText;
+      lSig.className = sigClass;
     }
   }
 

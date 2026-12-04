@@ -192,11 +192,11 @@ window.XAUApp.quant = (() => {
     if (buyPct >= 55) score += 15;
     else if (sellPct >= 55) score -= 15;
 
-    // 1. EMA 20 / 50 Trend (±25)
-    if (ema20 > ema50 && price > ema20) score += 25;
-    else if (ema20 > ema50) score += 12;
-    else if (ema20 < ema50 && price < ema20) score -= 25;
-    else if (ema20 < ema50) score -= 12;
+    // 1. Price vs EMA 20 & EMA 50 Trend (±25) — responsive to Price reclaiming EMA 20
+    if (price > ema20 && ema20 > ema50) score += 25;
+    else if (price > ema20) score += 18;
+    else if (price < ema20 && ema20 < ema50) score -= 25;
+    else if (price < ema20) score -= 18;
 
     // 2. RSI(14) Momentum (±20) — avoid chasing oversold SELLs or overbought BUYs
     if (rsi >= 55 && rsi <= 68) score += 20;
