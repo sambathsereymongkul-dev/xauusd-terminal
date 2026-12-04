@@ -31,7 +31,7 @@ window.XAUApp.analyzer = (() => {
   }
 
   function getSlMode() {
-    return document.getElementById('sl-mode-select')?.value || 'ATR';
+    return document.getElementById('sl-mode-select')?.value || 'SAFE_10_12';
   }
 
   async function fetchLiveGoldPrice() {
@@ -138,14 +138,17 @@ window.XAUApp.analyzer = (() => {
     }
 
     // 5. Volatility-Safe SL & R:R (15 pts)
-    if (slMode === 'ATR') {
+    if (slMode === 'SAFE_10_12') {
+      score += 15;
+      checks.push({ pass: true, pts: '15/15', text: `Safe Pullback Entry & $${stopDist.toFixed(2)} SL (1:${rrTarget} R:R)` });
+    } else if (slMode === 'ATR') {
       score += 15;
       checks.push({ pass: true, pts: '15/15', text: `ATR-Safe $${stopDist.toFixed(2)} SL & 1:${rrTarget} R:R` });
     } else if (atr <= 12 && stopDist === 5 && tp2Dist >= 20) {
       score += 15;
       checks.push({ pass: true, pts: '15/15', text: 'Sniper $5.00 SL / $20–$30 TP (low ATR)' });
     } else {
-      checks.push({ pass: false, pts: '0/15', text: `$5.00 SL is too tight for $${atr.toFixed(2)} ATR — switch to ATR-Safe SL` });
+      checks.push({ pass: false, pts: '0/15', text: `$5.00 SL is too tight for $${atr.toFixed(2)} ATR — switch to $10–$12 SL` });
     }
 
     // 6. News Safety Check (10 pts)
@@ -163,17 +166,65 @@ window.XAUApp.analyzer = (() => {
     const hasQuant = Boolean(qData);
     const atr = hasQuant ? qData.atr : REF_ATR;
     const slMode = getSlMode();
-    const stopDist = slMode === 'ATR' ? Number(Math.max(8.0, atr * 1.0).toFixed(2)) : 5.0;
-    const beDist = slMode === 'ATR' ? stopDist : 8.0;
-    const tp1Dist = slMode === 'ATR' ? Number((stopDist * 1.5).toFixed(2)) : 20.0;
-    const tp2Dist = slMode === 'ATR' ? Number((stopDist * 2.5).toFixed(2)) : 30.0;
-    const rrTarget = slMode === 'ATR' ? 2.5 : 6.0;
     const bias = hasQuant ? qData.bias : 'BUY';
     const strategyName = hasQuant ? qData.strategyName : 'A-B-C Market Structure Shift';
 
-    const entryLow = livePrice - zoneHalf;
-    const entryHigh = livePrice + zoneHalf;
-    const entryMid = livePrice;
+    // Determine Safe Pullback Entry when SAFE_10_12 is active
+    let entryMid = livePrice;
+    let entryTypeNote = 'Spot Zone';
+    if (slMode === 'SAFE_10_12' && hasQuant) {
+      if (bias === 'BUY') {
+        const fvg = qData.pat.bullFvg;
+        const midBb = qData.bb.mid;
+        if (fvg && fvg < livePrice && livePrice - fvg <= 15) {
+          entryMid = fvg;
+          entryTypeNote = 'Safe Limit @ Bullish FVG';
+        } else if (midBb < livePrice && livePrice - midBb <= 15) {
+          entryMid = midBb;
+          entryTypeNote = 'Safe Limit @ Mid-BB';
+        } else {
+          entryMid = livePrice - 2.0;
+          entryTypeNote = 'Safe Pullback (-$2.00)';
+        }
+      } else {
+        const fvg = qData.pat.bearFvg;
+        const midBb = qData.bb.mid;
+        if (fvg && fvg > livePrice && fvg - livePrice <= 15) {
+          entryMid = fvg;
+          entryTypeNote = 'Safe Limit @ Bearish FVG';
+        } else if (midBb > livePrice && midBb - livePrice <= 15) {
+          entryMid = midBb;
+          entryTypeNote = 'Safe Limit @ Mid-BB';
+        } else {
+          entryMid = livePrice + 2.0;
+          entryTypeNote = 'Safe Pullback (+$2.00)';
+        }
+      }
+    }
+
+    let stopDist, beDist, tp1Dist, tp2Dist, rrTarget;
+    if (slMode === 'SAFE_10_12') {
+      stopDist = tf === '15M' ? 10.0 : tf === '1H' ? 11.0 : 12.0; // Strictly $10-$12 SL
+      beDist = stopDist; // 1:1 Break-Even
+      tp1Dist = Number((stopDist * 2.0).toFixed(2)); // 1:2 (75% close)
+      tp2Dist = Number((stopDist * 3.0).toFixed(2)); // 1:3 (25% runner)
+      rrTarget = 3.0;
+    } else if (slMode === 'ATR') {
+      stopDist = Number(Math.max(8.0, atr * 1.0).toFixed(2));
+      beDist = stopDist;
+      tp1Dist = Number((stopDist * 1.5).toFixed(2));
+      tp2Dist = Number((stopDist * 2.5).toFixed(2));
+      rrTarget = 2.5;
+    } else {
+      stopDist = 5.0;
+      beDist = 8.0;
+      tp1Dist = 20.0;
+      tp2Dist = 30.0;
+      rrTarget = 6.0;
+    }
+
+    const entryLow = entryMid - zoneHalf;
+    const entryHigh = entryMid + zoneHalf;
 
     let sl, beTrigger, tp1, tp2;
     if (bias === 'BUY') {
@@ -217,13 +268,13 @@ window.XAUApp.analyzer = (() => {
           : `Mid-BB @ $${midBb}`;
 
       reasons = [
-        `${emaState} with ${tf} RSI(14) at ${rsiStr} and ${fvgNote} (${tf} ATR $${atr.toFixed(2)}).`,
-        `${slMode === 'ATR' ? `ATR-Safe $${stopDist.toFixed(2)} SL` : 'Sniper $5.00 SL'} at $${sl.toFixed(2)}; move SL to BE at $${beTrigger.toFixed(2)} (+$${beDist.toFixed(2)}).`,
-        `Close 75% at TP1 ($${tp1.toFixed(2)}, 1:${slMode === 'ATR' ? '1.5' : '4'}) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:${rrTarget}).`
+        `${emaState} with ${tf} RSI(14) at ${rsiStr} and ${fvgNote} (${entryTypeNote}).`,
+        `Controlled $${stopDist.toFixed(2)} SL at $${sl.toFixed(2)}; move SL to BE at $${beTrigger.toFixed(2)} (+$${beDist.toFixed(2)}).`,
+        `Close 75% at TP1 ($${tp1.toFixed(2)}, 1:${slMode === 'SAFE_10_12' ? '2' : slMode === 'ATR' ? '1.5' : '4'}) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:${rrTarget}).`
       ];
     } else {
       reasons = [
-        `Spot $${livePrice.toFixed(2)} evaluated against S1 ($${support.toFixed(2)}) and R1 ($${resistance.toFixed(2)}).`,
+        `Spot $${livePrice.toFixed(2)} (${entryTypeNote}) vs S1 ($${support.toFixed(2)}) & R1 ($${resistance.toFixed(2)}).`,
         `$${stopDist.toFixed(2)} SL at $${sl.toFixed(2)}; move SL to Break-Even at $${beTrigger.toFixed(2)}.`,
         `Close 75% at TP1 ($${tp1.toFixed(2)}) and 25% runner at TP2 ($${tp2.toFixed(2)}, 1:${rrTarget}).`
       ];
@@ -828,7 +879,7 @@ window.XAUApp.analyzer = (() => {
     const slModeSelect = document.getElementById('sl-mode-select');
     if (strictToggle) strictToggle.checked = false;
     if (newsToggle) newsToggle.checked = false;
-    if (slModeSelect) slModeSelect.value = 'ATR';
+    if (slModeSelect) slModeSelect.value = 'SAFE_10_12';
 
     document.getElementById('auto-analyze-btn')?.addEventListener('click', analyzeLiveNow);
     strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
