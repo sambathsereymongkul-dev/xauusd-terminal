@@ -370,6 +370,25 @@
               <option value="SNIPER">Tight $5.00 Sniper SL</option>
             </select>
           </div>
+          <!-- Risk Management Controls (Analysis / Signal Mode Only) -->
+          <div class="grid grid-cols-4 gap-1.5 pt-1 border-t border-[#1F2937]/70 text-[10px]">
+            <div>
+              <label for="risk-balance" class="block text-gray-500">Balance ($)</label>
+              <input id="risk-balance" type="number" step="500" value="10000" class="terminal-input w-full px-1.5 py-0.5 rounded font-mono-num text-[10px]" />
+            </div>
+            <div>
+              <label for="risk-pct" class="block text-gray-500">Risk (%)</label>
+              <input id="risk-pct" type="number" step="0.1" min="0.1" max="10" value="1.0" class="terminal-input w-full px-1.5 py-0.5 rounded font-mono-num text-[10px]" />
+            </div>
+            <div>
+              <label for="risk-max-open" class="block text-gray-500">Max Open</label>
+              <input id="risk-max-open" type="number" min="1" max="20" value="3" class="terminal-input w-full px-1.5 py-0.5 rounded font-mono-num text-[10px]" />
+            </div>
+            <div>
+              <label for="risk-max-daily-loss" class="block text-gray-500">Max DD (%)</label>
+              <input id="risk-max-daily-loss" type="number" step="0.5" min="0.5" max="20" value="3.0" class="terminal-input w-full px-1.5 py-0.5 rounded font-mono-num text-[10px]" />
+            </div>
+          </div>
         </div>
 
         <!-- Multi-Timeframe Selector Tabs -->
@@ -473,6 +492,99 @@
     </aside>
 
     <!-- ======================================================= -->
+    <!-- HISTORICAL BACKTESTING ENGINE (12 COLS)                 -->
+    <!-- ======================================================= -->
+    <section class="lg:col-span-12 terminal-card p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+            Historical Backtesting Engine
+          </h2>
+          <span class="text-[11px] text-gray-400">Same Closed-Candle EMA20/50/200 + RSI Logic • No Look-Ahead</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="bt-status" class="text-[11px] font-mono-num text-gray-400">Ready to test real PAXGUSDT history</span>
+          <button id="bt-run-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-400 border border-sky-500/40 text-xs font-bold uppercase tracking-wider transition-colors">
+            Run Backtest
+          </button>
+        </div>
+      </div>
+
+      <!-- Backtest Parameters -->
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
+        <div>
+          <label for="bt-tf" class="block text-[10px] text-gray-400 mb-1">Timeframe</label>
+          <select id="bt-tf" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num">
+            <option value="15m">15M</option>
+            <option value="1h" selected>1H</option>
+            <option value="4h">4H</option>
+          </select>
+        </div>
+        <div>
+          <label for="bt-risk" class="block text-[10px] text-gray-400 mb-1">Risk / Trade (%)</label>
+          <input id="bt-risk" type="number" step="0.1" value="1.0" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+        </div>
+        <div>
+          <label for="bt-sl" class="block text-[10px] text-gray-400 mb-1">Stop Loss ($)</label>
+          <input id="bt-sl" type="number" step="0.5" value="10.0" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+        </div>
+        <div>
+          <label for="bt-rr" class="block text-[10px] text-gray-400 mb-1">R:R Ratio (1:X)</label>
+          <input id="bt-rr" type="number" step="0.5" value="2.5" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+        </div>
+        <div>
+          <label for="bt-spread" class="block text-[10px] text-gray-400 mb-1">Spread ($)</label>
+          <input id="bt-spread" type="number" step="0.1" value="0.40" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+        </div>
+        <div>
+          <label for="bt-fee" class="block text-[10px] text-gray-400 mb-1">Fee / Lot ($)</label>
+          <input id="bt-fee" type="number" step="0.5" value="7.00" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+        </div>
+      </div>
+
+      <!-- Backtest Results Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-9 gap-2 text-center">
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Total Trades</div>
+          <div id="bt-out-total" class="text-sm font-bold font-mono-num text-white">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Win / Loss</div>
+          <div id="bt-out-wl" class="text-sm font-bold font-mono-num text-gray-200">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Win Rate</div>
+          <div id="bt-out-wr" class="text-sm font-bold font-mono-num text-[#F59E0B]">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Net P&amp;L</div>
+          <div id="bt-out-pnl" class="text-sm font-bold font-mono-num text-gray-200">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Profit Factor</div>
+          <div id="bt-out-pf" class="text-sm font-bold font-mono-num text-sky-400">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Max Drawdown</div>
+          <div id="bt-out-dd" class="text-xs font-bold font-mono-num text-[#EF4444]">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Avg R:R</div>
+          <div id="bt-out-avgr" class="text-sm font-bold font-mono-num text-gray-200">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Long Perf</div>
+          <div id="bt-out-long" class="text-xs font-bold font-mono-num text-[#10B981]">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Short Perf</div>
+          <div id="bt-out-short" class="text-xs font-bold font-mono-num text-[#EF4444]">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
     <!-- BOTTOM FULL-WIDTH SECTION (12 COLS): ANALYZED SIGNALS LOG -->
     <!-- ======================================================= -->
     <section class="lg:col-span-12 terminal-card p-4 flex flex-col gap-4">
@@ -546,10 +658,11 @@
   <script src="js/session.js?v=6"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=6"></script>
-  <script src="js/quant.js?v=6"></script>
-  <script src="js/emaChart.js?v=6"></script>
-  <script src="js/analyzer.js?v=6"></script>
-  <script src="js/journal.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/quant.js?v=7"></script>
+  <script src="js/emaChart.js?v=7"></script>
+  <script src="js/backtest.js?v=7"></script>
+  <script src="js/analyzer.js?v=7"></script>
+  <script src="js/journal.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>

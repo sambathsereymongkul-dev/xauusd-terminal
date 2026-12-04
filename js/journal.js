@@ -248,5 +248,14 @@ window.XAUApp.journal = (() => {
     document.getElementById('export-csv-btn')?.addEventListener('click', exportCsv);
   }
 
-  return { init, addSignal };
+  function getRiskStats() {
+    const openCount = logs.filter((l) => l.status === 'ACTIVE').length;
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const todayLosses = logs.filter(
+      (l) => l.status === 'STOPPED' && String(l.timestamp).startsWith(todayPrefix)
+    ).length;
+    return { openCount, dailyLossR: todayLosses };
+  }
+
+  return { init, addSignal, getRiskStats };
 })();

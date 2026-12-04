@@ -11,22 +11,7 @@ window.XAUApp.emaChart = (() => {
   let currentInterval = '60'; // '15' | '60' | '240' | 'D'
   let hasFitInitial = false;
   let cachedQuantMap = null;
-  let cachedSpot = 3640.0;
-
-  function computeEmaSeries(candles, period) {
-    if (!candles || candles.length === 0) return [];
-    const k = 2 / (period + 1);
-    let ema = candles[0].close;
-    const out = [];
-    for (let i = 0; i < candles.length; i++) {
-      ema = i === 0 ? candles[i].close : candles[i].close * k + ema * (1 - k);
-      out.push({
-        time: Math.floor(candles[i].time / 1000),
-        value: Number(ema.toFixed(2))
-      });
-    }
-    return out;
-  }
+  let cachedSpot = null;
 
   function ensureChart() {
     const container = document.getElementById('ema_chart_container');
@@ -98,8 +83,23 @@ window.XAUApp.emaChart = (() => {
     return true;
   }
 
+  function toLineData(candles, series) {
+    const out = [];
+    for (let i = 0; i < candles.length; i++) {
+      if (series[i] !== null && Number.isFinite(series[i])) {
+        out.push({
+          time: Math.floor(candles[i].time / 1000),
+          value: Number(series[i].toFixed(2))
+        });
+      }
+    }
+    return out;
+  }
+
   function renderCandles(candles) {
     if (!ensureChart() || !candles || candles.length === 0) return;
+    const quant = window.XAUApp.quant;
+    if (!quant?.calcEMASeries) return;
 
     const candleData = candles.map((c) => ({
       time: Math.floor(c.time / 1000),
@@ -109,22 +109,27 @@ window.XAUApp.emaChart = (() => {
       close: Number(c.close.toFixed(2))
     }));
 
-    const e20 = computeEmaSeries(candles, 20);
-    const e50 = computeEmaSeries(candles, 50);
-    const e200 = computeEmaSeries(candles, 200);
+    const closes = candles.map((c) => c.close);
+    const e20Raw = quant.calcEMASeries(closes, 20);
+    const e50Raw = quant.calcEMASeries(closes, 50);
+    const e200Raw = quant.calcEMASeries(closes, 200);
 
-    // Detect EMA 20/50 crossovers AND Price vs EMA 20 momentum cross BUY / SELL arrows
+    // Detect confirmed EMA 20/50/200 aligned BUY & SELL arrows (only after EMA200 warm-up)
     const markers = [];
     let lastMarkerIdx = -8;
-    for (let i = 2; i < candles.length; i++) {
-      const prev20 = e20[i - 1].value;
-      const prev50 = e50[i - 1].value;
-      const curr20 = e20[i].value;
-      const curr50 = e50[i].value;
+    for (let i = 200; i < candles.length; i++) {
+      const p20 = e20Raw[i - 1];
+      const p50 = e50Raw[i - 1];
+      const c20 = e20Raw[i];
+      const c50 = e50Raw[i];
+      const c200 = e200Raw[i];
+      if (p20 === null || p50 === null || c20 === null || c50 === null || c200 === null) continue;
+
       const prevClose = candleData[i - 1].close;
       const currClose = candleData[i].close;
+      const currOpen = candleData[i].open;
 
-      if (prev20 <= prev50 && curr20 > curr50) {
+      if (p20 <= p50 && c20 > c50 && c50 > c200 && currClose > currOpen) {
         markers.push({
           time: candleData[i].time,
           position: 'belowBar',
@@ -133,7 +138,7 @@ window.XAUApp.emaChart = (() => {
           text: 'BUY'
         });
         lastMarkerIdx = i;
-      } else if (prev20 >= prev50 && curr20 < curr50) {
+      } else if (p20 >= p50 && c20 < c50 && c50 < c200 && currClose < currOpen) {
         markers.push({
           time: candleData[i].time,
           position: 'aboveBar',
@@ -143,7 +148,7 @@ window.XAUApp.emaChart = (() => {
         });
         lastMarkerIdx = i;
       } else if (i - lastMarkerIdx >= 8) {
-        if (prevClose <= prev20 && currClose > curr20) {
+        if (c20 > c50 && c50 > c200 && prevClose <= p20 && currClose > c20 && currClose > currOpen) {
           markers.push({
             time: candleData[i].time,
             position: 'belowBar',
@@ -152,7 +157,7 @@ window.XAUApp.emaChart = (() => {
             text: 'BUY'
           });
           lastMarkerIdx = i;
-        } else if (prevClose >= prev20 && currClose < curr20) {
+        } else if (c20 < c50 && c50 < c200 && prevClose >= p20 && currClose < c20 && currClose < currOpen) {
           markers.push({
             time: candleData[i].time,
             position: 'aboveBar',
@@ -166,9 +171,9 @@ window.XAUApp.emaChart = (() => {
     }
 
     candleSeries.setData(candleData);
-    ema20Series.setData(e20);
-    ema50Series.setData(e50);
-    ema200Series.setData(e200);
+    ema20Series.setData(toLineData(candles, e20Raw));
+    ema50Series.setData(toLineData(candles, e50Raw));
+    ema200Series.setData(toLineData(candles, e200Raw));
     candleSeries.setMarkers(markers);
 
     if (!hasFitInitial) {
@@ -176,26 +181,23 @@ window.XAUApp.emaChart = (() => {
       hasFitInitial = true;
     }
 
-    // Update top-left chart legend based on live Price vs EMA 20 & EMA 50
-    const lastClose = candleData[candleData.length - 1]?.close || 0;
-    const last20 = e20[e20.length - 1]?.value || 0;
-    const last50 = e50[e50.length - 1]?.value || 0;
-    const last200 = e200[e200.length - 1]?.value || 0;
+    const lastIdx = candles.length - 1;
+    const lastClose = candleData[lastIdx]?.close || 0;
+    const last20 = e20Raw[lastIdx];
+    const last50 = e50Raw[lastIdx];
+    const last200 = e200Raw[lastIdx];
 
-    let sigText = 'EMA SELL';
-    let sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+    let sigText = 'WAIT (MIXED EMAs)';
+    let sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-700/40 text-gray-300 border border-gray-600';
 
-    if (lastClose > last20 && last20 >= last50) {
-      sigText = 'STRONG BUY (P > 20 > 50)';
-      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
-    } else if (lastClose > last20) {
-      sigText = 'BUY RECLAIM (P > EMA20)';
-      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
-    } else if (lastClose < last20 && last20 > last50) {
-      sigText = 'PULLBACK (P < EMA20)';
-      sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40';
-    } else {
-      sigText = 'STRONG SELL (P < 20 < 50)';
+    if (last20 !== null && last50 !== null && last200 !== null) {
+      if (lastClose > last20 && last20 > last50 && last50 > last200) {
+        sigText = 'BUY ALIGNED (P > 20 > 50 > 200)';
+        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+      } else if (lastClose < last20 && last20 < last50 && last50 < last200) {
+        sigText = 'SELL ALIGNED (P < 20 < 50 < 200)';
+        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+      }
     }
 
     const l20 = document.getElementById('leg-ema20');
@@ -203,9 +205,9 @@ window.XAUApp.emaChart = (() => {
     const l200 = document.getElementById('leg-ema200');
     const lSig = document.getElementById('leg-ema-signal');
 
-    if (l20) l20.textContent = `$${last20.toFixed(2)}`;
-    if (l50) l50.textContent = `$${last50.toFixed(2)}`;
-    if (l200) l200.textContent = `$${last200.toFixed(2)}`;
+    if (l20) l20.textContent = last20 !== null ? `$${last20.toFixed(2)}` : '--';
+    if (l50) l50.textContent = last50 !== null ? `$${last50.toFixed(2)}` : '--';
+    if (l200) l200.textContent = last200 !== null ? `$${last200.toFixed(2)}` : '--';
     if (lSig) {
       lSig.textContent = sigText;
       lSig.className = sigClass;
@@ -217,30 +219,26 @@ window.XAUApp.emaChart = (() => {
     currentInterval = interval;
     const tfKey = interval === '15' ? '15M' : interval === '60' ? '1H' : interval === '240' ? '4H' : '1D';
 
-    if (tfKey !== '1D' && cachedQuantMap?.[tfKey]?.candles) {
+    if (tfKey !== '1D' && cachedQuantMap?.[tfKey]?.valid && cachedQuantMap?.[tfKey]?.candles) {
       renderCandles(cachedQuantMap[tfKey].candles);
       return;
     }
 
-    if (tfKey === '1D' && window.XAUApp.quant?.fetchKlines) {
-      const raw = await window.XAUApp.quant.fetchKlines('1d', 220);
-      if (raw && raw.length > 0) {
-        const offset = cachedSpot - raw[raw.length - 1].close;
-        const calibrated = raw.map((c) => ({
-          ...c,
-          open: c.open + offset,
-          high: c.high + offset,
-          low: c.low + offset,
-          close: c.close + offset
-        }));
-        renderCandles(calibrated);
+    if (tfKey === '1D' && cachedSpot && window.XAUApp.quant?.fetchKlines) {
+      const res = await window.XAUApp.quant.fetchKlines('1d', 500);
+      if (res.ok && res.candles.length > 0) {
+        const split = window.XAUApp.quant.validateAndSplitCandles(res.candles, '1d');
+        if (split.valid) {
+          const { calibrated } = window.XAUApp.quant.calibrateCandles(split.closed, cachedSpot);
+          renderCandles(calibrated);
+        }
       }
     }
   }
 
   function updateFromQuant(quantMap, liveSpot) {
     cachedQuantMap = quantMap;
-    if (liveSpot) cachedSpot = liveSpot;
+    if (Number.isFinite(liveSpot)) cachedSpot = liveSpot;
     setIntervalAndRender(currentInterval);
   }
 
@@ -248,7 +246,6 @@ window.XAUApp.emaChart = (() => {
     const container = document.getElementById('ema_chart_container');
     if (chart && container && container.clientWidth > 0) {
       chart.applyOptions({ width: container.clientWidth });
-      chart.timeScale().fitContent();
     }
   }
 
