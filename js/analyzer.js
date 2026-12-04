@@ -9,7 +9,7 @@ window.XAUApp.analyzer = (() => {
   let lastTakerData = null;
   let lastSource = 'Ready';
   let lastMtfSignals = [];
-  let autoRunEnabled = true;
+  let autoRunEnabled = false;
   let autoCountdown = 15;
   let isScanning = false;
   let lastAuditSignal = null;

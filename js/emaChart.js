@@ -9,6 +9,7 @@ window.XAUApp.emaChart = (() => {
   let resizeObserver = null;
 
   let currentInterval = '60'; // '15' | '60' | '240' | 'D'
+  let hasFitInitial = false;
   let cachedQuantMap = null;
   let cachedSpot = 3640.0;
 
@@ -170,7 +171,10 @@ window.XAUApp.emaChart = (() => {
     ema200Series.setData(e200);
     candleSeries.setMarkers(markers);
 
-    chart.timeScale().fitContent();
+    if (!hasFitInitial) {
+      chart.timeScale().fitContent();
+      hasFitInitial = true;
+    }
 
     // Update top-left chart legend based on live Price vs EMA 20 & EMA 50
     const lastClose = candleData[candleData.length - 1]?.close || 0;
@@ -209,6 +213,7 @@ window.XAUApp.emaChart = (() => {
   }
 
   async function setIntervalAndRender(interval) {
+    if (currentInterval !== interval) hasFitInitial = false;
     currentInterval = interval;
     const tfKey = interval === '15' ? '15M' : interval === '60' ? '1H' : interval === '240' ? '4H' : '1D';
 
