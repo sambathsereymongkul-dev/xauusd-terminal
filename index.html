@@ -294,12 +294,18 @@
           </div>
         </div>
 
-        <button id="auto-analyze-btn" type="button" class="w-full py-2.5 px-4 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-60 disabled:cursor-wait text-[#0B0F19] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#F59E0B]/10">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          <span>Analyze Live XAU/USD Now</span>
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="auto-analyze-btn" type="button" class="flex-1 py-2.5 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-60 disabled:cursor-wait text-[#0B0F19] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#F59E0B]/10">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span>Analyze Live XAU/USD Now</span>
+          </button>
+          <button id="auto-run-toggle-btn" type="button" class="px-2.5 py-2.5 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors whitespace-nowrap" title="Toggle 15s Auto-Running EMA & Signal Scan">
+            <span id="auto-run-dot" class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+            <span id="auto-run-label">AUTO 15s</span>
+          </button>
+        </div>
 
         <div class="flex items-center justify-between text-[10px] text-gray-500 font-mono-num -mt-1">
           <span id="live-feed-source">Feed: Ready</span>
@@ -537,13 +543,13 @@
   <script type="text/javascript" src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
   <!-- Modular Application Scripts -->
-  <script src="js/session.js?v=3"></script>
-  <script src="js/levels.js?v=3"></script>
-  <script src="js/playbook.js?v=3"></script>
-  <script src="js/quant.js?v=3"></script>
-  <script src="js/emaChart.js?v=3"></script>
-  <script src="js/analyzer.js?v=3"></script>
-  <script src="js/journal.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/session.js?v=4"></script>
+  <script src="js/levels.js?v=4"></script>
+  <script src="js/playbook.js?v=4"></script>
+  <script src="js/quant.js?v=4"></script>
+  <script src="js/emaChart.js?v=4"></script>
+  <script src="js/analyzer.js?v=4"></script>
+  <script src="js/journal.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

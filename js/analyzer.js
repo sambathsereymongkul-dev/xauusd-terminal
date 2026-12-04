@@ -9,6 +9,9 @@ window.XAUApp.analyzer = (() => {
   let lastTakerData = null;
   let lastSource = 'Ready';
   let lastMtfSignals = [];
+  let autoRunEnabled = true;
+  let autoCountdown = 15;
+  let isScanning = false;
   let lastAuditSignal = null;
 
   function triggerFlash(el) {
@@ -540,50 +543,51 @@ window.XAUApp.analyzer = (() => {
     }
   }
 
-  async function analyzeLiveNow() {
+  async function analyzeLiveNow(isAuto = false) {
+    if (isScanning) return;
+    isScanning = true;
+
     const btn = document.getElementById('auto-analyze-btn');
     const btnLabel = btn?.querySelector('span');
-    if (btn) btn.disabled = true;
-    if (btnLabel) btnLabel.textContent = 'Running Sniper Scan...';
+    if (btn && !isAuto) btn.disabled = true;
+    if (btnLabel && !isAuto) btnLabel.textContent = 'Running EMA & Signal Scan...';
 
-    const { price: livePrice, source } = await fetchLiveGoldPrice();
-    lastKnownLivePrice = livePrice;
+    try {
+      const { price: livePrice, source } = await fetchLiveGoldPrice();
+      lastKnownLivePrice = livePrice;
 
-    if (window.XAUApp.levels?.syncFromLivePrice) {
-      window.XAUApp.levels.syncFromLivePrice(livePrice);
-    }
-
-    const [quantMap, takerData] = await Promise.all([
-      window.XAUApp.quant?.runMultiTimeframeQuant
-        ? window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
-        : Promise.resolve(null),
-      window.XAUApp.quant?.fetchPaxgTakerDelta
-        ? window.XAUApp.quant.fetchPaxgTakerDelta()
-        : Promise.resolve(null)
-    ]);
-
-    lastQuantMap = quantMap;
-    lastTakerData = takerData;
-    lastSource = lastQuantMap ? source : `${source} (Offline Quant)`;
-    updateTelemetry(lastQuantMap);
-    updateDeltaBar(takerData, lastQuantMap);
-    rebuildSignalsFromLastData();
-
-    if (window.XAUApp.emaChart?.updateFromQuant) {
-      window.XAUApp.emaChart.updateFromQuant(lastQuantMap, livePrice);
-    }
-
-    if (btn) btn.disabled = false;
-    if (btnLabel) btnLabel.textContent = 'Analyze Live XAU/USD Now';
-
-    if (window.XAUApp.showToast) {
-      const strict = isStrictMode();
-      const anyAPlus = lastMtfSignals.some((s) => s.isAPlus);
-      if (strict && !anyAPlus) {
-        window.XAUApp.showToast('Strict A+ Gatekeeper: NO TRADE — Wait for 85%+ Confluence', 'info');
-      } else {
-        window.XAUApp.showToast(`Sniper Scan Complete @ $${livePrice.toFixed(2)} ($5 SL / $20–$30 TP)`, 'success');
+      if (window.XAUApp.levels?.syncFromLivePrice) {
+        window.XAUApp.levels.syncFromLivePrice(livePrice);
       }
+
+      const [quantMap, takerData] = await Promise.all([
+        window.XAUApp.quant?.runMultiTimeframeQuant
+          ? window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
+          : Promise.resolve(null),
+        window.XAUApp.quant?.fetchPaxgTakerDelta
+          ? window.XAUApp.quant.fetchPaxgTakerDelta()
+          : Promise.resolve(null)
+      ]);
+
+      lastQuantMap = quantMap;
+      lastTakerData = takerData;
+      lastSource = lastQuantMap ? source : `${source} (Offline Quant)`;
+      updateTelemetry(lastQuantMap);
+      updateDeltaBar(takerData, lastQuantMap);
+      rebuildSignalsFromLastData();
+
+      if (window.XAUApp.emaChart?.updateFromQuant) {
+        window.XAUApp.emaChart.updateFromQuant(lastQuantMap, livePrice);
+      }
+
+      if (!isAuto && window.XAUApp.showToast) {
+        window.XAUApp.showToast(`Live EMA & Signal Scan Complete @ $${livePrice.toFixed(2)}`, 'success');
+      }
+    } finally {
+      isScanning = false;
+      autoCountdown = 15;
+      if (btn) btn.disabled = false;
+      if (btnLabel) btnLabel.textContent = 'Analyze Live XAU/USD Now';
     }
   }
 
@@ -945,6 +949,23 @@ window.XAUApp.analyzer = (() => {
     }
   }
 
+  function updateAutoRunUI() {
+    const btn = document.getElementById('auto-run-toggle-btn');
+    const dot = document.getElementById('auto-run-dot');
+    const lbl = document.getElementById('auto-run-label');
+    if (!btn || !dot || !lbl) return;
+
+    if (autoRunEnabled) {
+      btn.className = 'px-2.5 py-2.5 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors whitespace-nowrap';
+      dot.className = 'w-2 h-2 rounded-full bg-[#10B981] animate-pulse';
+      lbl.textContent = `AUTO ${autoCountdown}s`;
+    } else {
+      btn.className = 'px-2.5 py-2.5 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-gray-400 border border-[#1F2937] text-[10px] font-mono-num font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors whitespace-nowrap';
+      dot.className = 'w-2 h-2 rounded-full bg-gray-500';
+      lbl.textContent = 'AUTO OFF';
+    }
+  }
+
   function init() {
     const strictToggle = document.getElementById('strict-aplus-toggle');
     const newsToggle = document.getElementById('news-blackout-toggle');
@@ -953,7 +974,12 @@ window.XAUApp.analyzer = (() => {
     if (newsToggle) newsToggle.checked = false;
     if (slModeSelect) slModeSelect.value = 'SAFE_10_12';
 
-    document.getElementById('auto-analyze-btn')?.addEventListener('click', analyzeLiveNow);
+    document.getElementById('auto-analyze-btn')?.addEventListener('click', () => analyzeLiveNow(false));
+    document.getElementById('auto-run-toggle-btn')?.addEventListener('click', () => {
+      autoRunEnabled = !autoRunEnabled;
+      if (autoRunEnabled) autoCountdown = 15;
+      updateAutoRunUI();
+    });
     strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
     newsToggle?.addEventListener('change', rebuildSignalsFromLastData);
     slModeSelect?.addEventListener('change', rebuildSignalsFromLastData);
@@ -986,7 +1012,19 @@ window.XAUApp.analyzer = (() => {
     });
 
     renderMtfTabs();
-    analyzeLiveNow();
+    updateAutoRunUI();
+    analyzeLiveNow(true);
+
+    // Live 15s auto-running EMA & Signal scan loop
+    setInterval(() => {
+      if (!autoRunEnabled || isScanning) return;
+      autoCountdown -= 1;
+      if (autoCountdown <= 0) {
+        autoCountdown = 15;
+        analyzeLiveNow(true);
+      }
+      updateAutoRunUI();
+    }, 1000);
   }
 
   return { init, analyzeLiveNow, validateMySignal };
