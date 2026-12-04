@@ -22,8 +22,8 @@
     const initialBalance = Number(options.initialBalance) || 10000;
     const riskPct = Number(options.riskPct) || 1.0;
     const slDist = Number(options.slDist) || 10.0;
+    const atrSlMult = Number(options.atrSlMult) > 0 ? Number(options.atrSlMult) : null;
     const rrRatio = Number(options.rrRatio) || 2.5;
-    const tpDist = slDist * rrRatio;
     const spread = Number(options.spread) >= 0 ? Number(options.spread) : 0.4;
     const feePerLot = Number(options.feePerLot) >= 0 ? Number(options.feePerLot) : 7.0;
 
@@ -48,12 +48,14 @@
       // Enter on NEXT candle's open (no look-ahead bias)
       const entryBar = candles[i + 1];
       const dir = evalRes.signal;
+      const tradeSlDist = atrSlMult ? Math.max(8.0, evalRes.atr * atrSlMult) : slDist;
+      const tradeTpDist = tradeSlDist * rrRatio;
       const entryPrice = dir === 'BUY' ? entryBar.open + spread / 2 : entryBar.open - spread / 2;
-      const slPrice = dir === 'BUY' ? entryPrice - slDist : entryPrice + slDist;
-      const tpPrice = dir === 'BUY' ? entryPrice + tpDist : entryPrice - tpDist;
+      const slPrice = dir === 'BUY' ? entryPrice - tradeSlDist : entryPrice + tradeSlDist;
+      const tpPrice = dir === 'BUY' ? entryPrice + tradeTpDist : entryPrice - tradeTpDist;
 
       const dollarRisk = equity * (riskPct / 100);
-      const lots = slDist > 0 ? dollarRisk / (slDist * 100) : 0.01;
+      const lots = tradeSlDist > 0 ? dollarRisk / (tradeSlDist * 100) : 0.01;
       const commission = lots * feePerLot;
 
       let exitReason = 'OPEN_END';
@@ -166,7 +168,9 @@
   async function runLiveHistoricalBacktest() {
     const tf = document.getElementById('bt-tf')?.value || '1h';
     const riskPct = parseFloat(document.getElementById('bt-risk')?.value) || 1.0;
-    const slDist = parseFloat(document.getElementById('bt-sl')?.value) || 10.0;
+    const slModeVal = document.getElementById('bt-sl')?.value || '10';
+    const atrSlMult = slModeVal === 'ATR_1_5' ? 1.5 : null;
+    const slDist = atrSlMult ? 10.0 : parseFloat(slModeVal) || 10.0;
     const rrRatio = parseFloat(document.getElementById('bt-rr')?.value) || 2.5;
     const spread = parseFloat(document.getElementById('bt-spread')?.value) || 0.4;
     const feePerLot = parseFloat(document.getElementById('bt-fee')?.value) || 7.0;
@@ -193,7 +197,7 @@
 
     const report = runBacktestOnCandles(
       split.closed,
-      { interval: tf, initialBalance: 10000, riskPct, slDist, rrRatio, spread, feePerLot },
+      { interval: tf, initialBalance: 10000, riskPct, slDist, atrSlMult, rrRatio, spread, feePerLot },
       quant
     );
 

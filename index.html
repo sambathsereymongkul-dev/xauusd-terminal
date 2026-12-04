@@ -526,8 +526,13 @@
           <input id="bt-risk" type="number" step="0.1" value="1.0" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
         </div>
         <div>
-          <label for="bt-sl" class="block text-[10px] text-gray-400 mb-1">Stop Loss ($)</label>
-          <input id="bt-sl" type="number" step="0.5" value="10.0" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num" />
+          <label for="bt-sl" class="block text-[10px] text-gray-400 mb-1">Stop Loss</label>
+          <select id="bt-sl" class="terminal-input w-full px-2.5 py-1.5 rounded text-xs font-mono-num">
+            <option value="ATR_1_5" selected>1.5× ATR (OOS Best)</option>
+            <option value="10">Fixed $10.00</option>
+            <option value="12">Fixed $12.00</option>
+            <option value="15">Fixed $15.00</option>
+          </select>
         </div>
         <div>
           <label for="bt-rr" class="block text-[10px] text-gray-400 mb-1">R:R Ratio (1:X)</label>
