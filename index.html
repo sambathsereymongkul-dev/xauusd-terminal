@@ -348,11 +348,11 @@
         <!-- Tab 4: Strategy Rules -->
         <div id="drawer-panel-playbook" class="drawer-panel hidden p-3 flex flex-col gap-3">
           <div id="playbook-tabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-[#0C0E12] p-1 rounded border border-[#2A2E39]">
-            <button data-strategy="fvg" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-left transition-colors bg-[#131722] text-[#F59E0B] border border-[#F59E0B]/40">1. ICT FVG</button>
-            <button data-strategy="bbma" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-left transition-colors text-gray-400 hover:text-white border border-transparent">2. BBMA</button>
-            <button data-strategy="londonNy" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-left transition-colors text-gray-400 hover:text-white border border-transparent">3. London-NY</button>
-            <button data-strategy="abcMss" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-left transition-colors text-gray-400 hover:text-white border border-transparent">4. A-B-C MSS</button>
-            <button data-strategy="range" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-left transition-colors text-gray-400 hover:text-white border border-transparent">5. Range</button>
+            <button type="button" data-strat="ict" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">1. ICT FVG</button>
+            <button type="button" data-strat="bbma" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">2. BBMA</button>
+            <button type="button" data-strat="overlap" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">3. London-NY</button>
+            <button type="button" data-strat="abc" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">4. A-B-C MSS</button>
+            <button type="button" data-strat="range" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">5. Range</button>
           </div>
           <div id="playbook-content" class="bg-[#0C0E12] border border-[#2A2E39] rounded p-3 flex flex-col gap-2">
             <!-- Populated by js/playbook.js -->
@@ -372,7 +372,7 @@
   <!-- Modular Application Scripts (Backtesting & Python modules removed from UI) -->
   <script src="js/session.js?v=6"></script>
   <script src="js/levels.js?v=6"></script>
-  <script src="js/playbook.js?v=6"></script>
+  <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=8"></script>
   <script src="js/emaChart.js?v=10"></script>
   <script src="js/analyzer.js?v=10"></script>

@@ -78,7 +78,7 @@ window.XAUApp.playbook = (() => {
     const rulesHtml = pb.rules
       .map(
         (r) => `
-      <div class="bg-[#111827] border border-[#1F2937] rounded-md px-3 py-2 text-xs">
+      <div class="bg-[#131722] border border-[#2A2E39] rounded-md px-3 py-2 text-xs">
         <span class="font-bold text-[#F59E0B]">${r.label}:</span>
         <span class="text-gray-300 ml-1">${r.text}</span>
       </div>
@@ -97,14 +97,22 @@ window.XAUApp.playbook = (() => {
     `;
   }
 
+  let bound = false;
+
   function init() {
-    document.querySelectorAll('.playbook-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeKey = btn.dataset.strat;
-        renderTabs();
-        renderContent();
+    if (!bound) {
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.playbook-tab');
+        if (!btn) return;
+        const strat = btn.dataset.strat;
+        if (strat && PLAYBOOKS[strat]) {
+          activeKey = strat;
+          renderTabs();
+          renderContent();
+        }
       });
-    });
+      bound = true;
+    }
 
     renderTabs();
     renderContent();
