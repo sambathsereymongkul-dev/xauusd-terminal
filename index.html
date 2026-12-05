@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css?v=12" />
 </head>
-<body class="min-h-screen bg-[#090A0D] text-[#F1F5F9] flex flex-col">
+<body class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A0D] text-[#F1F5F9] flex flex-col">
 
   <!-- ========================================================= -->
   <!-- TOP COMMAND BAR (52px height)                             -->
@@ -111,29 +111,30 @@
     </aside>
 
     <!-- MAIN CONTENT WRAPPER -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <div class="flex flex-col lg:flex-row border-b border-[#242834] min-w-0">
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+      <div class="flex-1 flex flex-col lg:flex-row border-b border-[#242834] min-w-0 min-h-0">
 
         <!-- ZONE 2: CENTER CHART STAGE (70% width) -->
-        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 bg-[#090A0D] relative">
-          <div id="ema_chart_wrapper" class="relative w-full h-[580px] bg-[#090A0D]">
-            <!-- Glassmorphic Top-Left Ribbon -->
-            <div id="ema-chart-legend" class="absolute top-3 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num backdrop-blur-md bg-[#12141A]/80 px-3 py-1.5 rounded border border-[#242834]">
-              <span class="text-[#D4AF37] font-bold tracking-wide">XAU/USD</span>
-              <span class="text-[#D4AF37]">EMA20 <strong id="leg-ema20" class="text-[#F1F5F9]">--</strong></span>
-              <span class="text-[#14B8A6]">EMA50 <strong id="leg-ema50" class="text-[#F1F5F9]">--</strong></span>
-              <span class="text-purple-400">EMA200 <strong id="leg-ema200" class="text-[#F1F5F9]">--</strong></span>
-              <span id="leg-ema-signal" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40">WAIT (0/100)</span>
-            </div>
+        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 flex-1 min-h-[380px] lg:min-h-0 h-full bg-[#090A0D] relative flex flex-col overflow-hidden">
+          <!-- Glassmorphic Top-Left Ribbon (shared across EMA & TV modes) -->
+          <div id="ema-chart-legend" class="absolute top-3 left-14 z-20 pointer-events-none flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num backdrop-blur-md bg-[#12141A]/80 px-3 py-1.5 rounded border border-[#242834]">
+            <span class="text-[#D4AF37] font-bold tracking-wide">XAU/USD</span>
+            <span class="text-[#F59E0B]">EMA20 <strong id="leg-ema20" class="text-[#F1F5F9]">--</strong></span>
+            <span class="text-[#38BDF8]">EMA50 <strong id="leg-ema50" class="text-[#F1F5F9]">--</strong></span>
+            <span class="text-[#A855F7]">EMA200 <strong id="leg-ema200" class="text-[#F1F5F9]">--</strong></span>
+            <span id="leg-ema-signal" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40">WAIT (0/100)</span>
+          </div>
+
+          <div id="ema_chart_wrapper" class="relative flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]">
             <div id="ema_chart_container" class="w-full h-full"></div>
           </div>
 
           <!-- TradingView Advanced Chart Widget -->
-          <div id="tv_chart_container" class="hidden w-full h-[580px] bg-[#090A0D]"></div>
+          <div id="tv_chart_container" class="hidden flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]"></div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
-        <aside class="w-full lg:w-[30%] min-w-0 bg-[#12141A] border-t lg:border-t-0 lg:border-l border-[#242834] p-3 flex flex-col gap-2.5 lg:h-[580px] lg:overflow-y-auto">
+        <aside class="w-full lg:w-[30%] min-w-0 bg-[#12141A] border-t lg:border-t-0 lg:border-l border-[#242834] p-3 flex flex-col gap-2.5 lg:h-full lg:overflow-y-auto">
           <!-- Feed Status -->
           <div class="flex items-center justify-between text-[10px] font-mono-num text-[#64748B] border-b border-[#242834] pb-1.5">
             <span id="live-feed-source" class="truncate max-w-[200px]">Feed: Ready</span>
@@ -271,7 +272,7 @@
       <!-- ========================================================= -->
       <!-- BOTTOM TRADE JOURNAL & ANALYTICS DRAWER                   -->
       <!-- ========================================================= -->
-      <section id="bottom-drawer" class="bg-[#12141A] flex flex-col">
+      <section id="bottom-drawer" class="shrink-0 bg-[#12141A] flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#242834] bg-[#171A21]">
           <div id="drawer-tabs" class="flex flex-wrap items-center gap-1">
             <button type="button" data-drawer-tab="log" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#12141A] text-[#D4AF37] border border-[#D4AF37]/40 transition-colors">
@@ -305,7 +306,7 @@
         </div>
 
         <!-- Tab 1: Signal History -->
-        <div id="drawer-panel-log" class="drawer-panel p-3 overflow-x-auto max-h-[340px] overflow-y-auto">
+        <div id="drawer-panel-log" class="drawer-panel p-2.5 overflow-x-auto max-h-[190px] overflow-y-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-[#242834] text-[10px] uppercase tracking-wider text-[#64748B] bg-[#090A0D]">
@@ -387,9 +388,9 @@
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=8"></script>
-  <script src="js/emaChart.js?v=12"></script>
+  <script src="js/emaChart.js?v=13"></script>
   <script src="js/analyzer.js?v=10"></script>
   <script src="js/journal.js?v=7"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

@@ -46,27 +46,42 @@ window.XAUApp.chart = (() => {
     }
 
     new TradingView.widget({
-      width: '100%',
-      height: 560,
+      autosize: true,
       symbol: 'OANDA:XAUUSD',
       interval: currentInterval,
       timezone: 'Etc/UTC',
       theme: 'dark',
       style: '1',
       locale: 'en',
-      toolbar_bg: '#0B0F19',
+      backgroundColor: '#090A0D',
+      gridColor: '#161922',
+      toolbar_bg: '#090A0D',
       enable_publishing: false,
       allow_symbol_change: true,
-      hide_top_toolbar: false,
+      hide_top_toolbar: true,
+      hide_legend: true,
       hide_side_toolbar: false,
-      withdateranges: true,
+      withdateranges: false,
       save_image: true,
       container_id: 'tv_chart_container',
+      disabled_features: [
+        'create_volume_indicator_by_default',
+        'header_widget',
+        'timeframes_toolbar'
+      ],
       studies: [
         { id: 'MAExp@tv-basicstudies', inputs: { length: 20 } },
         { id: 'MAExp@tv-basicstudies', inputs: { length: 50 } },
-        'BB@tv-basicstudies'
-      ]
+        { id: 'MAExp@tv-basicstudies', inputs: { length: 200 } }
+      ],
+      studies_overrides: {
+        'moving average exponential.plot.color': '#F59E0B',
+        'moving average exponential.plot.linewidth': 2,
+        'moving average exponential#1.plot.color': '#38BDF8',
+        'moving average exponential#1.plot.linewidth': 2,
+        'moving average exponential#2.plot.color': '#A855F7',
+        'moving average exponential#2.plot.linewidth': 2
+      }
     });
     tvRendered = true;
   }

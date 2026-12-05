@@ -72,7 +72,11 @@ window.XAUApp.emaChart = (() => {
         resizeObserver = new ResizeObserver((entries) => {
           for (const entry of entries) {
             if (chart && entry.contentRect.width > 0) {
-              chart.applyOptions({ width: Math.floor(entry.contentRect.width) });
+              const opts = { width: Math.floor(entry.contentRect.width) };
+              if (entry.contentRect.height > 0) {
+                opts.height = Math.floor(entry.contentRect.height);
+              }
+              chart.applyOptions(opts);
             }
           }
         });
