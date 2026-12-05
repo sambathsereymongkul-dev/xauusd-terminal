@@ -79,9 +79,9 @@ window.XAUApp.chart = (() => {
     document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
       const m = btn.dataset.chartMode;
       if (m === mode) {
-        btn.className = 'chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 transition-colors';
+        btn.className = 'chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors';
       } else {
-        btn.className = 'chart-mode-btn px-2.5 py-1 text-[11px] font-bold rounded text-gray-400 hover:text-white border border-transparent transition-colors';
+        btn.className = 'chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
       }
     });
 
@@ -111,9 +111,9 @@ window.XAUApp.chart = (() => {
           const interval = btn.dataset.interval;
           currentInterval = interval;
           switcher.querySelectorAll('.interval-btn').forEach((b) => {
-            b.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors';
+            b.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
           });
-          btn.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#3B82F6] text-white transition-colors';
+          btn.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors';
           if (currentMode === 'ema') {
             window.XAUApp.emaChart?.setIntervalAndRender(interval);
           } else {
@@ -131,8 +131,8 @@ window.XAUApp.chart = (() => {
       document.querySelectorAll('.drawer-tab-btn').forEach((b) => {
         const active = b.dataset.drawerTab === tabName;
         b.className = active
-          ? 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#111622] text-white border border-[#1E2638] transition-colors'
-          : 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors';
+          ? 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#12141A] text-[#D4AF37] border border-[#D4AF37]/40 transition-colors'
+          : 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
       });
       document.querySelectorAll('.drawer-panel').forEach((p) => {
         p.classList.toggle('hidden', p.id !== `drawer-panel-${tabName}`);
@@ -149,11 +149,13 @@ window.XAUApp.chart = (() => {
         document.querySelectorAll('.rail-btn').forEach((r) => {
           r.className =
             r === btn
-              ? 'rail-btn w-8 h-8 rounded flex items-center justify-center bg-[#2A2E39] text-white transition-colors'
-              : 'rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors';
+              ? 'rail-btn w-8 h-8 rounded flex items-center justify-center bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/40 transition-colors'
+              : 'rail-btn w-8 h-8 rounded flex items-center justify-center text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#171A21] transition-colors';
         });
         if (target === 'chart') {
           document.getElementById('chart-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (target === 'risk') {
+          document.getElementById('risk-guardrails-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
           setDrawerTab(target);
           document.getElementById('bottom-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

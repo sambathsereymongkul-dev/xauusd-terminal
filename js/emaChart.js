@@ -22,21 +22,21 @@ window.XAUApp.emaChart = (() => {
         width: container.clientWidth || 800,
         height: 560,
         layout: {
-          background: { color: '#0B0E14' },
+          background: { color: '#090A0D' },
           textColor: '#94A3B8'
         },
         grid: {
-          vertLines: { color: '#131926' },
-          horzLines: { color: '#131926' }
+          vertLines: { color: '#151821' },
+          horzLines: { color: '#151821' }
         },
         crosshair: {
           mode: LightweightCharts.CrosshairMode.Normal
         },
         rightPriceScale: {
-          borderColor: '#1E2638'
+          borderColor: '#242834'
         },
         timeScale: {
-          borderColor: '#1E2638',
+          borderColor: '#242834',
           timeVisible: true,
           secondsVisible: false
         }
