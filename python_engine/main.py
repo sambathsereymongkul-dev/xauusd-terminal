@@ -237,6 +237,17 @@ def save_report_charts(bt_res: Dict[str, Any], mc_res: Dict[str, Any], symbol: s
         plt.close(fig)
 
 
+def _summarize_dataset_run(ds: Dict[str, Any], interval: str) -> Dict[str, Any]:
+    candles = ds["candles"]
+    bt = run_backtest(candles, interval=interval)
+    return {
+        "symbol": ds["symbol"],
+        "dataType": ds["data_type"],
+        "candleCount": len(candles),
+        "backtest": {k: v for k, v in bt.items() if k != "trades"},
+    }
+
+
 def generate_full_report(symbol: str = "PAXGUSDT", interval: str = "1h", bars: int = 3000) -> Dict[str, Any]:
     ds = _resolve_candles(symbol, interval, bars)
     candles = ds["candles"]
@@ -244,18 +255,35 @@ def generate_full_report(symbol: str = "PAXGUSDT", interval: str = "1h", bars: i
     bt_py = run_backtesting_py_verification(candles)
     wf = run_walk_forward(candles, interval=interval)
     mc = run_monte_carlo(bt.get("trades", []), simulations=1000)
-    sens = run_parameter_sensitivity(candles[: min(len(candles), 1500)], interval=interval)
+    sens = run_parameter_sensitivity(candles, interval=interval)
     verify = compare_python_vs_js(candles[-800:], interval=interval)
     leakage = check_no_future_leakage(candles, interval=interval)
+
+    # Always run BOTH PAXGUSDT and GC=F for side-by-side comparison
+    ds_paxg = ds if symbol == "PAXGUSDT" else _resolve_candles("PAXGUSDT", interval, bars)
+    ds_gcf = ds if symbol == "GC=F" else _resolve_candles("GC=F", interval, bars)
+    paxg_summary = _summarize_dataset_run(ds_paxg, interval)
+    gcf_summary = _summarize_dataset_run(ds_gcf, interval)
+
+    paxg_pf = paxg_summary["backtest"].get("profitFactor", 0.0)
+    gcf_pf = gcf_summary["backtest"].get("profitFactor", 0.0)
+    gcf_net = gcf_summary["backtest"].get("netProfit", 0.0)
+    real_gold_warning = None
+    if gcf_pf < paxg_pf or gcf_net < 0:
+        real_gold_warning = (
+            f"WARNING: Real Gold Futures (GC=F) is weaker than crypto-proxy PAXGUSDT "
+            f"(GC=F PF={gcf_pf:.2f}, Net=${gcf_net:+.2f} vs PAXGUSDT PF={paxg_pf:.2f}, "
+            f"Net=${paxg_summary['backtest'].get('netProfit', 0.0):+.2f})."
+        )
 
     save_report_charts(bt, mc, symbol)
 
     checks = {
         "indicatorParity": verify["status"],
         "noFutureLeakage": leakage["status"],
-        "walkForwardReconciled": "PASS" if wf.get("ok") and wf["totalTrades"] == bt["totalTrades"] else "FAIL",
+        "chronologicalSplitReconciled": "PASS" if wf.get("ok") and wf["totalTrades"] == bt["totalTrades"] else "FAIL",
         "profitFactorAbove1": "PASS" if bt["profitFactor"] >= 1.05 else ("WARNING" if bt["profitFactor"] >= 1.0 else "FAIL"),
-        "realGoldDataCheck": "PASS" if ds["data_type"] == "REAL_GOLD_FUTURES" else "WARNING",
+        "realGoldDataCheck": "WARNING" if real_gold_warning else ("PASS" if ds["data_type"] == "REAL_GOLD_FUTURES" else "WARNING"),
     }
 
     report = {
@@ -264,13 +292,18 @@ def generate_full_report(symbol: str = "PAXGUSDT", interval: str = "1h", bars: i
         "dataType": ds["data_type"],
         "interval": interval,
         "candleCount": len(candles),
+        "realGoldWarning": real_gold_warning,
+        "datasets": {
+            "PAXGUSDT": paxg_summary,
+            "GCF": gcf_summary,
+        },
         "checks": checks,
         "leakageCheck": leakage,
         "verification": verify,
         "backtest": {k: v for k, v in bt.items() if k != "trades"},
         "recentTrades": bt.get("trades", [])[-25:],
         "backtestingPy": bt_py,
-        "walkForward": wf,
+        "chronologicalSplit": wf,
         "monteCarlo": mc,
         "sensitivity": sens,
     }

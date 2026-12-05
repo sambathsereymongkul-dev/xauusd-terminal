@@ -228,3 +228,22 @@ def test_gap_through_stop_and_intra_trade_dd():
         break
     res_gap = run_backtest(candles, interval="1h")
     assert res_gap["ok"]
+
+
+def test_honest_statistics_and_zero_edge_null_mc():
+    candles = make_tradable_candles(450)
+    bt = run_backtest(candles, interval="1h")
+    assert "meanR" in bt and "stdR" in bt and "tStatR" in bt
+    assert len(bt["meanRCI95"]) == 2
+    assert len(bt["winRateCI95"]) == 2
+    assert "top5ProfitSharePct" in bt
+    assert "buyAndHoldPct" in bt
+
+    mc = run_monte_carlo(bt["trades"], simulations=1000)
+    assert "note" in mc
+    assert "zeroEdgeNull" in mc
+    assert 0.0 <= mc["zeroEdgeNull"]["probObservedProfitOrBetterPct"] <= 100.0
+
+    wf = run_walk_forward(candles, windows=4)
+    assert wf["label"] == "chronological split (fixed parameters)"
+    assert "not clean" in wf["note"]

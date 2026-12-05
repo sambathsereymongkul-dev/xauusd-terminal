@@ -300,6 +300,13 @@ def run_backtest(
     stats["closedMaxDrawdownPct"] = stats["maxDrawdownPct"]
     stats["maxDrawdownUsd"] = round(max(stats["maxDrawdownUsd"], intra_max_dd_usd), 2)
     stats["maxDrawdownPct"] = round(max(stats["maxDrawdownPct"], intra_max_dd_pct), 2)
+
+    bh_start = float(candles[start_idx]["close"])
+    bh_end = float(candles[-1]["close"])
+    bh_pct = ((bh_end - bh_start) / bh_start * 100.0) if bh_start > 0 else 0.0
+    stats["buyAndHoldPct"] = round(bh_pct, 2)
+    stats["buyAndHoldUsd"] = round(initial_balance * (bh_pct / 100.0), 2)
+
     regimes = analyze_market_regimes(closed_trades)
 
     return {
