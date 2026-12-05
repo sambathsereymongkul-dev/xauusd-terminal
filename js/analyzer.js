@@ -168,6 +168,32 @@ window.XAUApp.analyzer = (() => {
       reasons.unshift('High-impact USD news blackout active — signals paused.');
     }
 
+    // Cross-check 15M and 1H signals against 4H EMA alignment
+    const q4h = lastQuantMap?.['4H'];
+    const h4Bull = Boolean(q4h?.valid && q4h.ema20 > q4h.ema50 && q4h.ema50 > q4h.ema200);
+    const h4Bear = Boolean(q4h?.valid && q4h.ema20 < q4h.ema50 && q4h.ema50 < q4h.ema200);
+    let htfAligned = tf === '4H';
+    let htfOpposed = false;
+    if ((tf === '15M' || tf === '1H') && (finalSignal === 'BUY' || finalSignal === 'SELL')) {
+      if (finalSignal === 'BUY') {
+        htfAligned = h4Bull;
+        htfOpposed = h4Bear;
+      } else {
+        htfAligned = h4Bear;
+        htfOpposed = h4Bull;
+      }
+      if (htfAligned) {
+        reasons.push('4H EMA20/50/200 trend aligned (STRONG)');
+      } else if (htfOpposed) {
+        reasons.push('Opposes 4H EMA20/50/200 trend (COUNTER-TREND)');
+      }
+    }
+
+    const isStrong =
+      (finalSignal === 'BUY' || finalSignal === 'SELL') &&
+      qData.confluenceScore >= 85 &&
+      (tf === '4H' || htfAligned);
+
     return {
       tf,
       tfLabel,
@@ -175,6 +201,10 @@ window.XAUApp.analyzer = (() => {
       mode: `CONFIRMED ${tf}`,
       session,
       signal: finalSignal,
+      signalStrength: qData.signalStrength || (qData.confluenceScore >= 85 ? 'STRONG' : 'STANDARD'),
+      htfAligned,
+      htfOpposed,
+      isStrong,
       direction: finalSignal === 'BUY' ? 'LONG' : finalSignal === 'SELL' ? 'SHORT' : 'WAIT',
       confluenceScore: qData.confluenceScore,
       confidence: qData.confluenceScore, // Kept for journal compatibility
@@ -553,7 +583,9 @@ window.XAUApp.analyzer = (() => {
         return;
       }
 
-      const isWait = sig.signal === 'WAIT' || (strict && sig.confluenceScore < 100);
+      const isWait =
+        sig.signal === 'WAIT' ||
+        (strict && (sig.confluenceScore < 85 || sig.htfOpposed || !sig.htfAligned));
       const isBuy = sig.signal === 'BUY';
 
       if (isWait) {
@@ -581,19 +613,35 @@ window.XAUApp.analyzer = (() => {
 
       const alreadyLogged = lastLoggedCandleMap[sig.tf] === sig.candleTime;
 
-      card.className = `bg-[#0B0F19] border ${
-        isBuy ? 'border-[#10B981]/40' : 'border-[#EF4444]/40'
-      } rounded-lg p-2.5 flex flex-col gap-2`;
+      const cardBorder = sig.isStrong
+        ? isBuy
+          ? 'border-[#34D399] shadow-lg shadow-[#10B981]/20'
+          : 'border-[#F59E0B] shadow-lg shadow-[#F59E0B]/20'
+        : sig.htfOpposed
+        ? 'border-[#F59E0B]/50'
+        : isBuy
+        ? 'border-[#10B981]/40'
+        : 'border-[#EF4444]/40';
+
+      const signalBadgeText = sig.htfOpposed
+        ? 'COUNTER-TREND'
+        : sig.isStrong
+        ? `STRONG ${sig.signal}`
+        : sig.signal;
+
+      const signalBadgeClass = sig.htfOpposed
+        ? 'bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/50'
+        : isBuy
+        ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+        : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+
+      card.className = `bg-[#0B0F19] border ${cardBorder} rounded-lg p-2.5 flex flex-col gap-2`;
 
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 shrink-0">${sig.tfLabel}</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-              isBuy
-                ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
-                : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40'
-            }">${sig.signal}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${signalBadgeClass}">${signalBadgeText}</span>
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-sky-500/15 text-sky-400 border border-sky-500/30">CONFIRMED</span>
           </div>
           <span class="text-[11px] font-mono-num font-bold ${

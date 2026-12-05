@@ -99,7 +99,7 @@ window.XAUApp.emaChart = (() => {
   function renderCandles(candles) {
     if (!ensureChart() || !candles || candles.length === 0) return;
     const quant = window.XAUApp.quant;
-    if (!quant?.calcEMASeries) return;
+    if (!quant?.calcEMASeries || !quant?.evaluateClosedCandles) return;
 
     const candleData = candles.map((c) => ({
       time: Math.floor(c.time / 1000),
@@ -113,60 +113,36 @@ window.XAUApp.emaChart = (() => {
     const e20Raw = quant.calcEMASeries(closes, 20);
     const e50Raw = quant.calcEMASeries(closes, 50);
     const e200Raw = quant.calcEMASeries(closes, 200);
+    const intervalStr =
+      currentInterval === '15' ? '15m' : currentInterval === '60' ? '1h' : currentInterval === '240' ? '4h' : '1d';
 
-    // Detect confirmed EMA 20/50/200 aligned BUY & SELL arrows (only after EMA200 warm-up)
+    // Evaluate every closed candle strictly using quant.evaluateClosedCandles (zero look-ahead)
     const markers = [];
-    let lastMarkerIdx = -8;
-    for (let i = 200; i < candles.length; i++) {
-      const p20 = e20Raw[i - 1];
-      const p50 = e50Raw[i - 1];
-      const c20 = e20Raw[i];
-      const c50 = e50Raw[i];
-      const c200 = e200Raw[i];
-      if (p20 === null || p50 === null || c20 === null || c50 === null || c200 === null) continue;
+    let lastEval = null;
+    for (let i = 205; i < candles.length; i++) {
+      const ev = quant.evaluateClosedCandles(candles.slice(0, i + 1), intervalStr);
+      lastEval = ev;
+      if (!ev.valid || (ev.signal !== 'BUY' && ev.signal !== 'SELL')) continue;
 
-      const prevClose = candleData[i - 1].close;
-      const currClose = candleData[i].close;
-      const currOpen = candleData[i].open;
-
-      if (p20 <= p50 && c20 > c50 && c50 > c200 && currClose > currOpen) {
+      const isStrong = ev.signalStrength === 'STRONG' || ev.confluenceScore >= 85;
+      if (ev.signal === 'BUY') {
         markers.push({
           time: candleData[i].time,
           position: 'belowBar',
-          color: '#10B981',
+          color: isStrong ? '#34D399' : '#10B981',
           shape: 'arrowUp',
-          text: 'BUY'
+          size: isStrong ? 2 : 1,
+          text: isStrong ? 'STRONG BUY' : 'BUY'
         });
-        lastMarkerIdx = i;
-      } else if (p20 >= p50 && c20 < c50 && c50 < c200 && currClose < currOpen) {
+      } else {
         markers.push({
           time: candleData[i].time,
           position: 'aboveBar',
-          color: '#EF4444',
+          color: isStrong ? '#F43F5E' : '#EF4444',
           shape: 'arrowDown',
-          text: 'SELL'
+          size: isStrong ? 2 : 1,
+          text: isStrong ? 'STRONG SELL' : 'SELL'
         });
-        lastMarkerIdx = i;
-      } else if (i - lastMarkerIdx >= 8) {
-        if (c20 > c50 && c50 > c200 && prevClose <= p20 && currClose > c20 && currClose > currOpen) {
-          markers.push({
-            time: candleData[i].time,
-            position: 'belowBar',
-            color: '#10B981',
-            shape: 'arrowUp',
-            text: 'BUY'
-          });
-          lastMarkerIdx = i;
-        } else if (c20 < c50 && c50 < c200 && prevClose >= p20 && currClose < c20 && currClose < currOpen) {
-          markers.push({
-            time: candleData[i].time,
-            position: 'aboveBar',
-            color: '#EF4444',
-            shape: 'arrowDown',
-            text: 'SELL'
-          });
-          lastMarkerIdx = i;
-        }
       }
     }
 
@@ -182,21 +158,28 @@ window.XAUApp.emaChart = (() => {
     }
 
     const lastIdx = candles.length - 1;
-    const lastClose = candleData[lastIdx]?.close || 0;
     const last20 = e20Raw[lastIdx];
     const last50 = e50Raw[lastIdx];
     const last200 = e200Raw[lastIdx];
 
-    let sigText = 'WAIT (MIXED EMAs)';
+    let sigText = 'WAIT';
     let sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-700/40 text-gray-300 border border-gray-600';
 
-    if (last20 !== null && last50 !== null && last200 !== null) {
-      if (lastClose > last20 && last20 > last50 && last50 > last200) {
-        sigText = 'BUY ALIGNED (P > 20 > 50 > 200)';
-        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
-      } else if (lastClose < last20 && last20 < last50 && last50 < last200) {
-        sigText = 'SELL ALIGNED (P < 20 < 50 < 200)';
-        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+    if (lastEval && lastEval.valid) {
+      if (lastEval.signal === 'BUY') {
+        const isStrong = lastEval.signalStrength === 'STRONG' || lastEval.confluenceScore >= 85;
+        sigText = `${isStrong ? 'STRONG BUY' : 'BUY'} (${lastEval.confluenceScore}/100)`;
+        sigClass = isStrong
+          ? 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#10B981]/25 text-[#34D399] border border-[#34D399]/70 shadow-sm shadow-[#10B981]/30'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+      } else if (lastEval.signal === 'SELL') {
+        const isStrong = lastEval.signalStrength === 'STRONG' || lastEval.confluenceScore >= 85;
+        sigText = `${isStrong ? 'STRONG SELL' : 'SELL'} (${lastEval.confluenceScore}/100)`;
+        sigClass = isStrong
+          ? 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#EF4444]/25 text-[#FB7185] border border-[#FB7185]/70 shadow-sm shadow-[#EF4444]/30'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+      } else {
+        sigText = `WAIT (${lastEval.confluenceScore}/100)`;
       }
     }
 

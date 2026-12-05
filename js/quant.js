@@ -285,6 +285,7 @@
       return {
         valid: false,
         signal: 'WAIT',
+        signalStrength: 'NONE',
         reason: `Warm-up insufficient (${closedCandles ? closedCandles.length : 0}/205 closed candles needed for EMA200)`,
         confluenceScore: 0
       };
@@ -315,6 +316,7 @@
       return {
         valid: false,
         signal: 'WAIT',
+        signalStrength: 'NONE',
         reason: 'Indicator calculation returned null/NaN',
         confluenceScore: 0
       };
@@ -389,6 +391,9 @@
       signal = 'SELL';
     }
 
+    const signalStrength =
+      signal === 'WAIT' ? 'NONE' : confluenceScore >= 85 ? 'STRONG' : 'STANDARD';
+
     // Recent 5 closed candles taker volume stats
     const volSlice = closedCandles.slice(-5);
     const totalVol = volSlice.reduce((s, c) => s + (c.volume || 0), 0);
@@ -401,6 +406,7 @@
       valid: true,
       interval,
       signal,
+      signalStrength,
       confluenceScore,
       reasons,
       candleTime: last.time,

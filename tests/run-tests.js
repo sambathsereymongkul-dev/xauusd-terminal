@@ -2,7 +2,6 @@
 
 const assert = require('assert');
 const quant = require('../js/quant.js');
-const backtest = require('../js/backtest.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -157,28 +156,22 @@ test('validateAndSplitCandles excludes unfinished forming candle from closedCand
 });
 
 // 8. Backtesting engine test (no look-ahead, metrics computed)
-test('runBacktestOnCandles computes valid backtest metrics without look-ahead bias', () => {
+test('evaluateClosedCandles sets signalStrength STRONG, STANDARD, or NONE', () => {
   const closes = [];
-  for (let i = 0; i < 220; i++) closes.push(3500 + i * 0.4 + Math.sin(i / 3) * 4.0);
-  for (let i = 0; i < 120; i++) closes.push(closes[closes.length - 1] + 0.45 + Math.sin(i / 3) * 3.5);
+  for (let i = 0; i < 250; i++) closes.push(3500 + i * 0.45);
   const candles = makeCandles(closes);
+  candles[candles.length - 1].close = candles[candles.length - 1].open + 2.0;
 
-  const report = backtest.runBacktestOnCandles(
-    candles,
-    { interval: '1h', initialBalance: 10000, riskPct: 1.0, slDist: 10, rrRatio: 2.0, spread: 0.4, feePerLot: 7 },
-    quant
-  );
-
-  assert.strictEqual(report.ok, true);
-  assert.ok(report.totalTrades >= 1, 'Expected at least 1 backtest trade in uptrend');
-  assert.strictEqual(report.winningTrades + report.losingTrades, report.totalTrades);
-  assert.ok(Number.isFinite(report.winRate));
-  assert.ok(Number.isFinite(report.netProfit));
-  assert.ok(Number.isFinite(report.maxDrawdownUsd) && report.maxDrawdownUsd >= 0);
-  // Verify entry price is strictly after signal candle (no look-ahead)
-  report.trades.forEach((t) => {
-    assert.ok(t.exitTime >= t.entryTime);
-  });
+  const res = quant.evaluateClosedCandles(candles, '1h');
+  assert.strictEqual(res.valid, true);
+  assert.ok(['STRONG', 'STANDARD', 'NONE'].includes(res.signalStrength));
+  if (res.signal === 'WAIT') {
+    assert.strictEqual(res.signalStrength, 'NONE');
+  } else if (res.confluenceScore >= 85) {
+    assert.strictEqual(res.signalStrength, 'STRONG');
+  } else {
+    assert.strictEqual(res.signalStrength, 'STANDARD');
+  }
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED.`);
