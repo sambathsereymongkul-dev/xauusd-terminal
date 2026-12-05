@@ -352,10 +352,10 @@
           </div>
         </div>
 
-        <!-- Strict A+ Gatekeeper & News Blackout Controls -->
+        <!-- Strict Gatekeeper & News Blackout Controls -->
         <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex flex-col gap-1.5">
           <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
-            <span class="text-[11px] font-bold text-[#F59E0B]">Strict A+ Mode Only (85%+ Score Required)</span>
+            <span class="text-[11px] font-bold text-[#F59E0B]">Strict mode: structure-confirmed signals only (experimental)</span>
             <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-4 h-4 accent-[#F59E0B] cursor-pointer rounded" />
           </label>
           <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
@@ -412,9 +412,9 @@
           <!-- Populated dynamically by js/analyzer.js -->
         </div>
 
-        <!-- Realistic Risk & Win-Rate Transparency Disclaimer -->
+        <!-- Realistic Risk & Transparency Disclaimer -->
         <div class="mt-auto pt-2 border-t border-[#1F2937] text-[10px] text-gray-500 leading-relaxed">
-          <strong class="text-gray-400">Institutional Risk Note:</strong> Even strict A+ multi-confluence systems target a realistic <strong class="text-gray-300">60%–75% win rate</strong> with <strong class="text-gray-300">1:4–1:6 Sniper R:R</strong> and <strong class="text-gray-300">+$8.00 break-even</strong> protection—never 99% guarantees.
+          <strong class="text-gray-400">Risk Note:</strong> Structure-confirmed signals do not guarantee higher win rates. Validate with the Python engine and use fixed fractional risk sizing.
         </div>
       </div>
 
@@ -467,7 +467,7 @@
         <div id="signal-audit-card" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
             <span id="audit-verdict-badge" class="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
-              A+ SNIPER VALIDATED
+              VALIDATED
             </span>
             <span id="audit-rr-badge" class="text-xs font-mono-num font-bold text-[#10B981]">
               R:R 1 : 6.00
@@ -590,6 +590,107 @@
     </section>
 
     <!-- ======================================================= -->
+    <!-- PYTHON VERIFICATION & ANALYTICS ENGINE SECTION (12 COLS) -->
+    <!-- ======================================================= -->
+    <section id="python-analysis-section" class="lg:col-span-12 terminal-card p-4 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            Python Verification &amp; Analytics Engine (FastAPI)
+          </h2>
+          <span id="py-data-badge" class="px-2 py-0.5 rounded bg-[#0B0F19] border border-[#1F2937] text-[10px] font-mono-num text-gray-300">
+            Signal-Only / Demo Mode
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="py-symbol" class="bg-[#0B0F19] border border-[#1F2937] rounded px-2 py-1 text-xs font-mono-num text-gray-200">
+            <option value="PAXGUSDT">PAXGUSDT (Crypto-Gold Proxy)</option>
+            <option value="GC=F">GC=F (Real Gold Futures)</option>
+          </select>
+          <select id="py-tf" class="bg-[#0B0F19] border border-[#1F2937] rounded px-2 py-1 text-xs font-mono-num text-gray-200">
+            <option value="1h" selected>1H</option>
+            <option value="15m">15M</option>
+            <option value="4h">4H</option>
+          </select>
+          <select id="py-risk" class="bg-[#0B0F19] border border-[#1F2937] rounded px-2 py-1 text-xs font-mono-num text-gray-200">
+            <option value="0.25">0.25% Risk</option>
+            <option value="0.5">0.50% Risk</option>
+            <option value="0.75">0.75% Risk</option>
+            <option value="1.0" selected>1.00% Risk</option>
+          </select>
+          <button id="py-run-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-xs font-bold uppercase tracking-wider transition-colors">
+            Run Python Audit
+          </button>
+        </div>
+      </div>
+
+      <div id="py-status" class="text-[11px] font-mono-num text-gray-400">Checking Python FastAPI engine...</div>
+      <div id="py-error-banner" class="hidden px-3 py-2 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/40 text-xs text-[#EF4444] font-mono-num"></div>
+
+      <!-- Validation Checks (PASS / FAIL / WARNING) -->
+      <div id="py-checks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+
+      <!-- KPI Summary Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Py Trades</div>
+          <div id="py-bt-trades" class="text-xs font-bold font-mono-num text-white">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Win Rate</div>
+          <div id="py-bt-wr" class="text-xs font-bold font-mono-num text-white">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Profit Factor</div>
+          <div id="py-bt-pf" class="text-xs font-bold font-mono-num text-[#F59E0B]">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Net P/L</div>
+          <div id="py-bt-net" class="text-xs font-bold font-mono-num text-gray-300">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Max DD</div>
+          <div id="py-bt-dd" class="text-xs font-bold font-mono-num text-[#EF4444]">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Expectancy (Avg R)</div>
+          <div id="py-bt-exp" class="text-xs font-bold font-mono-num text-gray-200">--</div>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2">
+          <div class="text-[9px] uppercase text-gray-500">Max Loss Streak</div>
+          <div id="py-bt-streak" class="text-xs font-bold font-mono-num text-[#EF4444]">--</div>
+        </div>
+      </div>
+
+      <div id="py-btpy-summary" class="text-[11px] font-mono-num text-sky-400"></div>
+
+      <!-- Equity Curve & Drawdown Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Python Equity Curve ($)</div>
+          <svg id="py-equity-svg" class="w-full h-28"></svg>
+        </div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Drawdown Curve (%)</div>
+          <svg id="py-dd-svg" class="w-full h-28"></svg>
+        </div>
+      </div>
+
+      <!-- Verification, Monte Carlo, Walk-Forward, Market Regimes -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-3">
+        <div id="py-verify-box" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5"></div>
+        <div id="py-mc-box" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5"></div>
+        <div id="py-wf-box" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5"></div>
+        <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2.5">
+          <div class="text-[11px] text-gray-300 font-semibold mb-1">Market Regime Performance</div>
+          <div id="py-regimes-box" class="flex flex-col gap-0.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
     <!-- BOTTOM FULL-WIDTH SECTION (12 COLS): ANALYZED SIGNALS LOG -->
     <!-- ======================================================= -->
     <section class="lg:col-span-12 terminal-card p-4 flex flex-col gap-4">
@@ -608,8 +709,8 @@
             <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300">
               TP Hit Rate: <strong id="stat-winrate" class="font-mono-num text-[#10B981]">0.0%</strong>
             </span>
-            <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300">
-              Avg AI Confidence: <strong id="stat-avg-conf" class="font-mono-num text-[#F59E0B]">0%</strong>
+            <span class="px-2.5 py-1 rounded-full bg-[#0B0F19] border border-[#1F2937] text-xs text-gray-300" title="Checklist score of how many rules agree. It is not a probability of winning.">
+              Avg Rule score: <strong id="stat-avg-conf" class="font-mono-num text-[#F59E0B]">0/100</strong>
             </span>
           </div>
         </div>
@@ -634,7 +735,7 @@
               <th class="py-2.5 px-3 font-semibold">Mode</th>
               <th class="py-2.5 px-3 font-semibold">Session</th>
               <th class="py-2.5 px-3 font-semibold">Direction</th>
-              <th class="py-2.5 px-3 font-semibold text-center">AI Confidence</th>
+              <th class="py-2.5 px-3 font-semibold text-center" title="Checklist score of how many rules agree. It is not a probability of winning.">Rule score</th>
               <th class="py-2.5 px-3 font-semibold text-right">Entry</th>
               <th class="py-2.5 px-3 font-semibold text-right">SL</th>
               <th class="py-2.5 px-3 font-semibold text-right">TP1 / TP2</th>
@@ -666,6 +767,7 @@
   <script src="js/quant.js?v=7"></script>
   <script src="js/emaChart.js?v=7"></script>
   <script src="js/backtest.js?v=7"></script>
+  <script src="js/pythonBridge.js?v=1"></script>
   <script src="js/analyzer.js?v=7"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/app.js?v=7"></script>

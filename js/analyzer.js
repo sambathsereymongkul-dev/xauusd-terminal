@@ -553,7 +553,7 @@ window.XAUApp.analyzer = (() => {
         return;
       }
 
-      const isWait = sig.signal === 'WAIT' || (strict && sig.confluenceScore < 80);
+      const isWait = sig.signal === 'WAIT' || (strict && sig.confluenceScore < 100);
       const isBuy = sig.signal === 'BUY';
 
       if (isWait) {

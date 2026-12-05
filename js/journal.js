@@ -47,7 +47,7 @@ window.XAUApp.journal = (() => {
 
     if (totalEl) totalEl.textContent = String(total);
     if (winRateEl) winRateEl.textContent = `${winRate.toFixed(1)}%`;
-    if (avgConfEl) avgConfEl.textContent = `${Math.round(avgConf)}%`;
+    if (avgConfEl) avgConfEl.textContent = `${Math.round(avgConf)}/100`;
   }
 
   function getStatusSelectClass(status) {
@@ -105,7 +105,7 @@ window.XAUApp.journal = (() => {
         <td class="py-2.5 px-3 whitespace-nowrap">${modeBadge}</td>
         <td class="py-2.5 px-3 text-gray-300 whitespace-nowrap">${item.session}</td>
         <td class="py-2.5 px-3 whitespace-nowrap">${dirBadge}</td>
-        <td class="py-2.5 px-3 font-mono-num font-bold text-center ${confColor}">${item.confidence}%</td>
+        <td class="py-2.5 px-3 font-mono-num font-bold text-center ${confColor}" title="Checklist score of how many rules agree. It is not a probability of winning.">${item.confidence}/100</td>
         <td class="py-2.5 px-3 font-mono-num text-right text-gray-200 whitespace-nowrap">${item.entry}</td>
         <td class="py-2.5 px-3 font-mono-num text-right text-[#EF4444]">${Number(item.sl).toFixed(2)}</td>
         <td class="py-2.5 px-3 font-mono-num text-right whitespace-nowrap">
@@ -200,7 +200,7 @@ window.XAUApp.journal = (() => {
       'Mode',
       'Session',
       'Direction',
-      'AI Confidence (%)',
+      'Rule score',
       'Entry',
       'SL',
       'TP1',
@@ -216,7 +216,7 @@ window.XAUApp.journal = (() => {
       l.mode,
       l.session,
       l.direction === 'LONG' ? 'BUY' : 'SELL',
-      `${l.confidence}%`,
+      `${l.confidence}/100`,
       l.entry,
       Number(l.sl).toFixed(2),
       Number(l.tp1).toFixed(2),
