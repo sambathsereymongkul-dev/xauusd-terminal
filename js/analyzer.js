@@ -38,7 +38,7 @@ window.XAUApp.analyzer = (() => {
   }
 
   function getSlMode() {
-    return document.getElementById('sl-mode-select')?.value || 'SAFE_10_12';
+    return document.getElementById('sl-mode-select')?.value || 'ATR_1_5';
   }
 
   function getRiskConfig() {
@@ -119,24 +119,24 @@ window.XAUApp.analyzer = (() => {
     const newsBlackout = isNewsBlackout();
 
     let stopDist, beDist, tp1Dist, tp2Dist, rrTarget;
-    if (slMode === 'SAFE_10_12') {
+    if (slMode === 'ATR_1_5' || slMode === 'ATR') {
+      stopDist = Number(Math.max(8.0, atr * 1.5).toFixed(2));
+      beDist = stopDist;
+      tp1Dist = Number((stopDist * 1.5).toFixed(2));
+      tp2Dist = Number((stopDist * 2.5).toFixed(2));
+      rrTarget = 2.5;
+    } else if (slMode === 'SAFE_10_12') {
       stopDist = tf === '15M' ? 10.0 : tf === '1H' ? 11.0 : 12.0;
       beDist = stopDist;
       tp1Dist = Number((stopDist * 2.0).toFixed(2));
       tp2Dist = Number((stopDist * 3.0).toFixed(2));
       rrTarget = 3.0;
-    } else if (slMode === 'ATR') {
-      stopDist = Number(Math.max(8.0, atr * 1.0).toFixed(2));
+    } else {
+      stopDist = Number(Math.max(8.0, atr * 1.5).toFixed(2));
       beDist = stopDist;
       tp1Dist = Number((stopDist * 1.5).toFixed(2));
       tp2Dist = Number((stopDist * 2.5).toFixed(2));
       rrTarget = 2.5;
-    } else {
-      stopDist = 5.0;
-      beDist = 8.0;
-      tp1Dist = 20.0;
-      tp2Dist = 30.0;
-      rrTarget = 6.0;
     }
 
     // Position size in Standard Lots (1.00 lot = 100 oz -> $1 move = $100)
@@ -879,7 +879,7 @@ window.XAUApp.analyzer = (() => {
     const slModeSelect = document.getElementById('sl-mode-select');
     if (strictToggle) strictToggle.checked = false;
     if (newsToggle) newsToggle.checked = false;
-    if (slModeSelect) slModeSelect.value = 'SAFE_10_12';
+    if (slModeSelect) slModeSelect.value = 'ATR_1_5';
 
     document.getElementById('auto-analyze-btn')?.addEventListener('click', () => analyzeLiveNow(false));
     document.getElementById('auto-run-toggle-btn')?.addEventListener('click', () => {
