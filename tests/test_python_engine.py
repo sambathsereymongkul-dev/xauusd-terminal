@@ -247,3 +247,19 @@ def test_honest_statistics_and_zero_edge_null_mc():
     wf = run_walk_forward(candles, windows=4)
     assert wf["label"] == "chronological split (fixed parameters)"
     assert "not clean" in wf["note"]
+
+
+def test_csv_importer(tmp_path):
+    from python_engine.indicators import load_csv_candles
+
+    candles = make_tradable_candles(250)
+    csv_file = tmp_path / "XAUUSD_H1.csv"
+    lines = ["time,open,high,low,close,volume"]
+    for c in candles:
+        lines.append(f"{c['time']},{c['open']},{c['high']},{c['low']},{c['close']},{c['volume']}")
+    csv_file.write_text("\n".join(lines), encoding="utf-8")
+
+    loaded = load_csv_candles(str(csv_file), interval="1h", now_ms=candles[-1]["closeTime"] + 1000)
+    assert loaded["valid"] is True
+    assert loaded["data_type"] == "BROKER_CSV"
+    assert len(loaded["closed"]) == 250

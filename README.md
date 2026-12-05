@@ -16,12 +16,18 @@ A dark-mode XAU/USD (Spot Gold) signal-only analysis dashboard built with HTML, 
 # 1. Install Python dependencies
 python -m pip install -r python_engine\requirements.txt
 
-# 2. Start Python FastAPI backend (optional, for the Python Verification panel)
+# 2. Generate verification report on PAXGUSDT + GC=F (or 2-3 years of MT5/broker 1H XAUUSD CSV)
+python -m python_engine.main --generate-report --symbol PAXGUSDT --interval 1h
+python -m python_engine.main --generate-report --csv data\historical\XAUUSD_H1.csv --interval 1h
+
+# 3. Start Python FastAPI backend (optional, for the Python Verification panel)
 python -m uvicorn python_engine.main:app --host 127.0.0.1 --port 8000
 
-# 3. Start static frontend server
+# 4. Start static frontend server
 python -m http.server 8765
 ```
+
+> **Data & Regime Note:** MT5/broker CSV exports should contain columns `time, open, high, low, close, volume` (e.g. 2–3 years of 1H `XAUUSD` history). Backtest results should only be trusted when the dataset includes **both rising and falling markets** so regime dependence is tested fairly.
 
 Open `http://localhost:8765/`. If the Python backend is not running, the frontend remains fully functional as a static site and clearly reports that the Python engine is offline.
 

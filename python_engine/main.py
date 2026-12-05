@@ -39,6 +39,7 @@ from .indicators import (
     fetch_paxg_klines,
     fetch_yahoo_gold_klines,
     load_cached_candles,
+    load_csv_candles,
 )
 from .monte_carlo import run_monte_carlo
 from .strategy import evaluate_closed_candles
@@ -248,8 +249,20 @@ def _summarize_dataset_run(ds: Dict[str, Any], interval: str) -> Dict[str, Any]:
     }
 
 
-def generate_full_report(symbol: str = "PAXGUSDT", interval: str = "1h", bars: int = 3000) -> Dict[str, Any]:
-    ds = _resolve_candles(symbol, interval, bars)
+def generate_full_report(
+    symbol: str = "PAXGUSDT",
+    interval: str = "1h",
+    bars: int = 3000,
+    csv_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    if csv_path:
+        csv_res = load_csv_candles(csv_path, interval=interval)
+        if not csv_res.get("valid"):
+            raise ValueError(f"Invalid CSV data ({csv_path}): {csv_res.get('reason')}")
+        ds = {"symbol": csv_res["symbol"], "data_type": csv_res["data_type"], "candles": csv_res["closed"]}
+        symbol = csv_res["symbol"]
+    else:
+        ds = _resolve_candles(symbol, interval, bars)
     candles = ds["candles"]
     bt = run_backtest(candles, interval=interval)
     bt_py = run_backtesting_py_verification(candles)
@@ -387,7 +400,8 @@ if __name__ == "__main__":
     parser.add_argument("--generate-report", action="store_true")
     parser.add_argument("--symbol", default="PAXGUSDT")
     parser.add_argument("--interval", default="1h")
+    parser.add_argument("--csv", default=None, help="Path to MT5/broker CSV (time,open,high,low,close,volume)")
     args = parser.parse_args()
-    if args.generate_report:
-        rep = generate_full_report(symbol=args.symbol, interval=args.interval)
-        print(json.dumps({"checks": rep["checks"], "backtest": rep["backtest"], "verification": {k: v for k, v in rep["verification"].items() if k != "latestPython"}}, indent=2))
+    if args.generate_report or args.csv:
+        rep = generate_full_report(symbol=args.symbol, interval=args.interval, csv_path=args.csv)
+        print(json.dumps({"checks": rep["checks"], "realGoldWarning": rep["realGoldWarning"], "backtest": rep["backtest"], "verification": {k: v for k, v in rep["verification"].items() if k != "latestPython"}}, indent=2))
