@@ -6,3 +6,11 @@ Thumbs.db
 
 # Logs / Temp
 *.log
+
+# Python / Caches / Local Artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+backups/
+data/
+reports/

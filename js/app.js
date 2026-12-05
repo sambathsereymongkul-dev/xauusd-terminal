@@ -135,6 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.XAUApp.playbook.init();
   window.XAUApp.analyzer.init();
   window.XAUApp.backtest?.init();
+  window.XAUApp.pythonBridge?.init();
   window.XAUApp.journal.init();
   window.XAUApp.chart.init();
 });
