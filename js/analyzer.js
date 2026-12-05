@@ -14,8 +14,28 @@ window.XAUApp.analyzer = (() => {
   let autoCountdown = 15;
   let isScanning = false;
 
-  // Track last logged closed-candle timestamps per timeframe to prevent duplicates
+  // Track last logged and alerted closed-candle timestamps per timeframe to prevent duplicates
   const lastLoggedCandleMap = {};
+  const lastAlertedCandleMap = {};
+
+  function playSignalChime(isBuy) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isBuy ? 880 : 523.25, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(isBuy ? 1174.66 : 392.0, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.26);
+    } catch (_) {}
+  }
 
   function formatUtcTime(ms) {
     if (!ms) return '--:-- UTC';
@@ -267,6 +287,23 @@ window.XAUApp.analyzer = (() => {
     ];
 
     renderMtfSignals(lastValidSpot, lastSource);
+
+    // Alert only when analysis finds a new BUY or SELL signal (silence on WAIT)
+    lastMtfSignals.forEach((sig) => {
+      if (
+        sig &&
+        sig.valid &&
+        (sig.signal === 'BUY' || sig.signal === 'SELL') &&
+        lastAlertedCandleMap[sig.tf] !== sig.candleTime
+      ) {
+        lastAlertedCandleMap[sig.tf] = sig.candleTime;
+        window.XAUApp.showToast?.(
+          `🚨 ${sig.tf} ${sig.signal} SIGNAL @ $${sig.entryMid.toFixed(2)} (SL: $${sig.sl.toFixed(2)} | TP2: $${sig.tp2.toFixed(2)})`,
+          sig.signal === 'BUY' ? 'success' : 'error'
+        );
+        playSignalChime(sig.signal === 'BUY');
+      }
+    });
 
     // Sync Mode B Validator with 1H live data if present
     const h1 = lastMtfSignals[1];

@@ -126,7 +126,43 @@ window.XAUApp.chart = (() => {
     setMode('ema');
   }
 
-  return { init };
+  function initDrawerAndRail() {
+    const setDrawerTab = (tabName) => {
+      document.querySelectorAll('.drawer-tab-btn').forEach((b) => {
+        const active = b.dataset.drawerTab === tabName;
+        b.className = active
+          ? 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#131722] text-white border border-[#2A2E39] transition-colors'
+          : 'drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors';
+      });
+      document.querySelectorAll('.drawer-panel').forEach((p) => {
+        p.classList.toggle('hidden', p.id !== `drawer-panel-${tabName}`);
+      });
+    };
+
+    document.querySelectorAll('.drawer-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
+    });
+
+    document.querySelectorAll('.rail-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.railTarget;
+        document.querySelectorAll('.rail-btn').forEach((r) => {
+          r.className =
+            r === btn
+              ? 'rail-btn w-8 h-8 rounded flex items-center justify-center bg-[#2A2E39] text-white transition-colors'
+              : 'rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors';
+        });
+        if (target === 'chart') {
+          document.getElementById('chart-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          setDrawerTab(target);
+          document.getElementById('bottom-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    });
+  }
+
+  return { init: () => { init(); initDrawerAndRail(); } };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

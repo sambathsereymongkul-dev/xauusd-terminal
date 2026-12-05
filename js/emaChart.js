@@ -22,21 +22,21 @@ window.XAUApp.emaChart = (() => {
         width: container.clientWidth || 800,
         height: 560,
         layout: {
-          background: { color: '#0B0F19' },
+          background: { color: '#0C0E12' },
           textColor: '#9CA3AF'
         },
         grid: {
-          vertLines: { color: '#1F2937' },
-          horzLines: { color: '#1F2937' }
+          vertLines: { color: '#1E222D' },
+          horzLines: { color: '#1E222D' }
         },
         crosshair: {
           mode: LightweightCharts.CrosshairMode.Normal
         },
         rightPriceScale: {
-          borderColor: '#1F2937'
+          borderColor: '#2A2E39'
         },
         timeScale: {
-          borderColor: '#1F2937',
+          borderColor: '#2A2E39',
           timeVisible: true,
           secondsVisible: false
         }
@@ -116,32 +116,27 @@ window.XAUApp.emaChart = (() => {
     const intervalStr =
       currentInterval === '15' ? '15m' : currentInterval === '60' ? '1h' : currentInterval === '240' ? '4h' : '1d';
 
-    // Evaluate every closed candle strictly using quant.evaluateClosedCandles (zero look-ahead)
+    // Evaluate ONLY the current latest closed candle (no historical arrow spam)
+    const lastIdx = candles.length - 1;
+    const ev = quant.evaluateClosedCandles(candles, intervalStr);
     const markers = [];
-    let lastEval = null;
-    for (let i = 205; i < candles.length; i++) {
-      const ev = quant.evaluateClosedCandles(candles.slice(0, i + 1), intervalStr);
-      lastEval = ev;
-      if (!ev.valid || (ev.signal !== 'BUY' && ev.signal !== 'SELL')) continue;
 
-      const isStrong = ev.signalStrength === 'STRONG' || ev.confluenceScore >= 85;
+    if (ev && ev.valid && lastIdx >= 0) {
       if (ev.signal === 'BUY') {
         markers.push({
-          time: candleData[i].time,
+          time: candleData[lastIdx].time,
           position: 'belowBar',
-          color: isStrong ? '#34D399' : '#10B981',
+          color: '#10B981',
           shape: 'arrowUp',
-          size: isStrong ? 2 : 1,
-          text: isStrong ? 'STRONG BUY' : 'BUY'
+          text: 'BUY'
         });
-      } else {
+      } else if (ev.signal === 'SELL') {
         markers.push({
-          time: candleData[i].time,
+          time: candleData[lastIdx].time,
           position: 'aboveBar',
-          color: isStrong ? '#F43F5E' : '#EF4444',
+          color: '#EF4444',
           shape: 'arrowDown',
-          size: isStrong ? 2 : 1,
-          text: isStrong ? 'STRONG SELL' : 'SELL'
+          text: 'SELL'
         });
       }
     }
@@ -157,29 +152,22 @@ window.XAUApp.emaChart = (() => {
       hasFitInitial = true;
     }
 
-    const lastIdx = candles.length - 1;
     const last20 = e20Raw[lastIdx];
     const last50 = e50Raw[lastIdx];
     const last200 = e200Raw[lastIdx];
 
-    let sigText = 'WAIT';
+    let sigText = 'WAIT (0/100)';
     let sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-700/40 text-gray-300 border border-gray-600';
 
-    if (lastEval && lastEval.valid) {
-      if (lastEval.signal === 'BUY') {
-        const isStrong = lastEval.signalStrength === 'STRONG' || lastEval.confluenceScore >= 85;
-        sigText = `${isStrong ? 'STRONG BUY' : 'BUY'} (${lastEval.confluenceScore}/100)`;
-        sigClass = isStrong
-          ? 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#10B981]/25 text-[#34D399] border border-[#34D399]/70 shadow-sm shadow-[#10B981]/30'
-          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
-      } else if (lastEval.signal === 'SELL') {
-        const isStrong = lastEval.signalStrength === 'STRONG' || lastEval.confluenceScore >= 85;
-        sigText = `${isStrong ? 'STRONG SELL' : 'SELL'} (${lastEval.confluenceScore}/100)`;
-        sigClass = isStrong
-          ? 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#EF4444]/25 text-[#FB7185] border border-[#FB7185]/70 shadow-sm shadow-[#EF4444]/30'
-          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+    if (ev && ev.valid) {
+      if (ev.signal === 'BUY') {
+        sigText = `BUY (${ev.confluenceScore}/100)`;
+        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+      } else if (ev.signal === 'SELL') {
+        sigText = `SELL (${ev.confluenceScore}/100)`;
+        sigClass = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
       } else {
-        sigText = `WAIT (${lastEval.confluenceScore}/100)`;
+        sigText = `WAIT (${ev.confluenceScore}/100)`;
       }
     }
 
