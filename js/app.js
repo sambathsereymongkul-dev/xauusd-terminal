@@ -129,9 +129,8 @@ window.XAUApp.chart = (() => {
             b.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
           });
           btn.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors';
-          if (currentMode === 'ema') {
-            window.XAUApp.emaChart?.setIntervalAndRender(interval);
-          } else {
+          window.XAUApp.emaChart?.setIntervalAndRender(interval);
+          if (currentMode === 'tv') {
             renderTvChart(interval);
           }
         });

@@ -117,7 +117,7 @@
         <!-- ZONE 2: CENTER CHART STAGE (70% width) -->
         <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 flex-1 min-h-[380px] lg:min-h-0 h-full bg-[#090A0D] relative flex flex-col overflow-hidden">
           <!-- Glassmorphic Top-Left Ribbon (shared across EMA & TV modes) -->
-          <div id="ema-chart-legend" class="absolute top-3 left-14 z-20 pointer-events-none flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num backdrop-blur-md bg-[#12141A]/80 px-3 py-1.5 rounded border border-[#242834]">
+          <div id="ema-chart-legend" class="absolute top-3 left-14 z-30 pointer-events-none flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num backdrop-blur-md bg-[#12141A]/85 px-3 py-1.5 rounded border border-[#242834]">
             <span class="text-[#D4AF37] font-bold tracking-wide">XAU/USD</span>
             <span class="text-[#F59E0B]">EMA20 <strong id="leg-ema20" class="text-[#F1F5F9]">--</strong></span>
             <span class="text-[#38BDF8]">EMA50 <strong id="leg-ema50" class="text-[#F1F5F9]">--</strong></span>
@@ -130,7 +130,7 @@
           </div>
 
           <!-- TradingView Advanced Chart Widget -->
-          <div id="tv_chart_container" class="hidden flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]"></div>
+          <div id="tv_chart_container" class="hidden relative z-0 flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]"></div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
@@ -391,6 +391,6 @@
   <script src="js/emaChart.js?v=13"></script>
   <script src="js/analyzer.js?v=10"></script>
   <script src="js/journal.js?v=7"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>
