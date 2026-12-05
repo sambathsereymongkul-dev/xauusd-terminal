@@ -15,7 +15,7 @@
   <!-- ========================================================= -->
   <!-- TOP HEADER BAR (48px / h-12)                              -->
   <!-- ========================================================= -->
-  <header class="sticky top-0 z-40 min-h-[48px] bg-[#111622] border-b border-[#1E2638] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+  <header class="sticky top-0 z-40 min-h-[48px] lg:h-12 bg-[#111622] border-b border-[#1E2638] px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
     <!-- Left: Pulsing Dot + XAUUSD + LIVE SPOT + Timeframes + Mode + Strict -->
     <div class="flex flex-wrap items-center gap-2">
       <div class="flex items-center gap-2 pr-2.5 border-r border-[#1E2638]">
@@ -71,8 +71,8 @@
         <span id="overlap-badge" class="hidden px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40">
           OVERLAP
         </span>
-        <span class="font-mono-num text-gray-400 hidden sm:inline">
-          <span id="clock-utc">UTC --:--:--</span> • <span id="clock-est">EST --:--:--</span>
+        <span class="font-mono-num text-gray-400 hidden xl:inline">
+          <span id="clock-utc">UTC --:--:--</span><span class="hidden 2xl:inline"> • <span id="clock-est">EST --:--:--</span></span>
         </span>
       </div>
     </div>
