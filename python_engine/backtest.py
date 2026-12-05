@@ -6,8 +6,9 @@ Independent Python Backtesting Engine:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -24,8 +25,32 @@ from .statistics import analyze_market_regimes, compute_backtest_statistics
 from .strategy import evaluate_closed_candles
 
 
-def _count_rollover_nights(entry_ms: int, exit_ms: int) -> int:
-    return max(0, (exit_ms // 86400000) - (entry_ms // 86400000))
+NY_TZ = ZoneInfo("America/New_York")
+
+
+def _count_rollover_nights_ny(
+    entry_ms: int,
+    exit_ms: int,
+    rollover_hour_ny: int = 17,
+    triple_swap_weekday: int = 2,
+) -> int:
+    """
+    Count swap rollover nights using 17:00 America/New_York rollover,
+    applying triple swap (3 nights) on Wednesday nights (weekday=2).
+    """
+    if exit_ms <= entry_ms:
+        return 0
+    entry_ny = datetime.fromtimestamp(entry_ms / 1000.0, tz=timezone.utc).astimezone(NY_TZ)
+    exit_ny = datetime.fromtimestamp(exit_ms / 1000.0, tz=timezone.utc).astimezone(NY_TZ)
+    entry_roll_date = (entry_ny - timedelta(hours=rollover_hour_ny)).date()
+    exit_roll_date = (exit_ny - timedelta(hours=rollover_hour_ny)).date()
+
+    nights = 0
+    cur = entry_roll_date + timedelta(days=1)
+    while cur <= exit_roll_date:
+        nights += 3 if cur.weekday() == triple_swap_weekday else 1
+        cur += timedelta(days=1)
+    return nights
 
 
 def run_backtest(
@@ -41,6 +66,8 @@ def run_backtest(
     fee_per_lot: float = 7.0,
     swap_long_night: float = -8.0,
     swap_short_night: float = -4.0,
+    rollover_hour_ny: int = 17,
+    triple_swap_weekday: int = 2,
     max_open_positions: int = 1,
     daily_loss_limit_pct: Optional[float] = 3.0,
     ema_fast: int = 20,
@@ -61,6 +88,9 @@ def run_backtest(
 
     spec.verify()
     equity = float(initial_balance)
+    peak_equity = float(initial_balance)
+    intra_max_dd_usd = 0.0
+    intra_max_dd_pct = 0.0
     open_positions: List[Dict[str, Any]] = []
     closed_trades: List[Dict[str, Any]] = []
 
@@ -74,7 +104,7 @@ def run_backtest(
     start_idx = max(205, ema_slow + 5)
 
     def close_pos(pos: Dict[str, Any], exit_bar: Dict[str, Any], exit_mid: float, outcome: str) -> None:
-        nonlocal equity, daily_halted
+        nonlocal equity, daily_halted, peak_equity, intra_max_dd_usd, intra_max_dd_pct
         exit_fill = (
             exit_mid - spread / 2.0 - slippage
             if pos["dir"] == "BUY"
@@ -83,13 +113,26 @@ def run_backtest(
         gross_per_oz = (exit_fill - pos["entryFill"]) if pos["dir"] == "BUY" else (pos["entryFill"] - exit_fill)
         gross_pnl = gross_per_oz * pos["lots"] * spec.contract_size
         commission = pos["lots"] * fee_per_lot
-        nights = _count_rollover_nights(pos["entryTime"], int(exit_bar["time"]))
+        nights = _count_rollover_nights_ny(
+            pos["entryTime"],
+            int(exit_bar["time"]),
+            rollover_hour_ny=rollover_hour_ny,
+            triple_swap_weekday=triple_swap_weekday,
+        )
         swap_rate = swap_long_night if pos["dir"] == "BUY" else swap_short_night
         swap = nights * pos["lots"] * swap_rate
         net_pnl = gross_pnl - commission + swap
         r_mult = net_pnl / pos["dollarRisk"] if pos["dollarRisk"] > 0 else 0.0
 
         equity += net_pnl
+        if equity > peak_equity:
+            peak_equity = equity
+        dd_usd = peak_equity - equity
+        dd_pct = (dd_usd / peak_equity * 100.0) if peak_equity > 0 else 0.0
+        if dd_usd > intra_max_dd_usd:
+            intra_max_dd_usd = dd_usd
+        if dd_pct > intra_max_dd_pct:
+            intra_max_dd_pct = dd_pct
         exit_day = datetime.fromtimestamp(int(exit_bar["time"]) / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
         if exit_day == cur_day and daily_loss_limit_pct is not None:
             day_dd_pct = ((day_start_equity - equity) / day_start_equity) * 100.0 if day_start_equity > 0 else 0.0
@@ -130,28 +173,55 @@ def run_backtest(
             day_start_equity = equity
             daily_halted = False
 
-        # 1. Check exits on open positions
+        # 1. Check exits on open positions (with gap-through-stop fills at bar open)
         for p_idx in range(len(open_positions) - 1, -1, -1):
             pos = open_positions[p_idx]
             if i < pos["entryIdx"]:
                 continue
+            eff_open = (float(bar["open"]) - spread / 2.0) if pos["dir"] == "BUY" else (float(bar["open"]) + spread / 2.0)
             eff_low = (float(bar["low"]) - spread / 2.0) if pos["dir"] == "BUY" else (float(bar["low"]) + spread / 2.0)
             eff_high = (float(bar["high"]) - spread / 2.0) if pos["dir"] == "BUY" else (float(bar["high"]) + spread / 2.0)
 
             if pos["dir"] == "BUY":
-                if eff_low <= pos["slLevel"]:
+                if eff_open <= pos["slLevel"]:
+                    close_pos(pos, bar, float(bar["open"]), "SL_GAP")
+                    open_positions.pop(p_idx)
+                elif eff_low <= pos["slLevel"]:
                     close_pos(pos, bar, pos["slLevel"] + spread / 2.0, "SL")
                     open_positions.pop(p_idx)
                 elif eff_high >= pos["tpLevel"]:
                     close_pos(pos, bar, pos["tpLevel"] + spread / 2.0, "TP")
                     open_positions.pop(p_idx)
             else:
-                if eff_high >= pos["slLevel"]:
+                if eff_open >= pos["slLevel"]:
+                    close_pos(pos, bar, float(bar["open"]), "SL_GAP")
+                    open_positions.pop(p_idx)
+                elif eff_high >= pos["slLevel"]:
                     close_pos(pos, bar, pos["slLevel"] - spread / 2.0, "SL")
                     open_positions.pop(p_idx)
                 elif eff_low <= pos["tpLevel"]:
                     close_pos(pos, bar, pos["tpLevel"] - spread / 2.0, "TP")
                     open_positions.pop(p_idx)
+
+        # Intra-trade worst-case equity drawdown on still-open positions
+        if open_positions:
+            worst_unrealized = 0.0
+            for pos in open_positions:
+                if i < pos["entryIdx"]:
+                    continue
+                if pos["dir"] == "BUY":
+                    worst_fill = float(bar["low"]) - spread / 2.0
+                    worst_unrealized += (worst_fill - pos["entryFill"]) * pos["lots"] * spec.contract_size
+                else:
+                    worst_fill = float(bar["high"]) + spread / 2.0
+                    worst_unrealized += (pos["entryFill"] - worst_fill) * pos["lots"] * spec.contract_size
+            intra_eq = equity + worst_unrealized
+            intra_dd_usd = peak_equity - intra_eq
+            intra_dd_pct = (intra_dd_usd / peak_equity * 100.0) if peak_equity > 0 else 0.0
+            if intra_dd_usd > intra_max_dd_usd:
+                intra_max_dd_usd = intra_dd_usd
+            if intra_dd_pct > intra_max_dd_pct:
+                intra_max_dd_pct = intra_dd_pct
 
         if i >= len(candles) - 2:
             continue
@@ -226,6 +296,10 @@ def run_backtest(
         )
 
     stats = compute_backtest_statistics(closed_trades, initial_balance=initial_balance)
+    stats["closedMaxDrawdownUsd"] = stats["maxDrawdownUsd"]
+    stats["closedMaxDrawdownPct"] = stats["maxDrawdownPct"]
+    stats["maxDrawdownUsd"] = round(max(stats["maxDrawdownUsd"], intra_max_dd_usd), 2)
+    stats["maxDrawdownPct"] = round(max(stats["maxDrawdownPct"], intra_max_dd_pct), 2)
     regimes = analyze_market_regimes(closed_trades)
 
     return {

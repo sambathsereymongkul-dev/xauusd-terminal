@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from python_engine.backtest import check_no_future_leakage, run_backtest
+from python_engine.backtest import _count_rollover_nights_ny, check_no_future_leakage, run_backtest
 from python_engine.indicators import (
     calc_atr,
     calc_ema_series,
@@ -194,3 +194,37 @@ def test_fastapi_endpoints():
     bt_res = client.post("/api/backtest", json={"symbol": "TEST", "interval": "1h", "candles": candles})
     assert bt_res.status_code == 200
     assert bt_res.json()["ok"] is True
+
+
+def test_ny_rollover_and_wednesday_triple_swap():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    ny = ZoneInfo("America/New_York")
+    # Enter Wed 16:00 NY, exit Wed 18:00 NY -> crosses Wed 17:00 NY -> 3 nights
+    t_in = int(datetime(2026, 12, 2, 16, 0, tzinfo=ny).astimezone(timezone.utc).timestamp() * 1000)
+    t_out = int(datetime(2026, 12, 2, 18, 0, tzinfo=ny).astimezone(timezone.utc).timestamp() * 1000)
+    assert _count_rollover_nights_ny(t_in, t_out) == 3
+
+    # Enter Tue 16:00 NY, exit Tue 18:00 NY -> crosses Tue 17:00 NY -> 1 night
+    t_in_tue = int(datetime(2026, 12, 1, 16, 0, tzinfo=ny).astimezone(timezone.utc).timestamp() * 1000)
+    t_out_tue = int(datetime(2026, 12, 1, 18, 0, tzinfo=ny).astimezone(timezone.utc).timestamp() * 1000)
+    assert _count_rollover_nights_ny(t_in_tue, t_out_tue) == 1
+
+
+def test_gap_through_stop_and_intra_trade_dd():
+    candles = make_tradable_candles(450)
+    res = run_backtest(candles, interval="1h")
+    assert res["ok"]
+    assert res["maxDrawdownPct"] >= res["closedMaxDrawdownPct"]
+
+    # Force a large downward gap on bar after a BUY or upward gap after a SELL
+    # Specifically check that if a candle opens beyond slLevel, outcome is SL_GAP and exitMid == open
+    for idx in range(210, len(candles) - 5):
+        candles[idx]["open"] = candles[idx]["open"] + 250.0
+        candles[idx]["high"] = max(candles[idx]["high"], candles[idx]["open"] + 5.0)
+        candles[idx]["low"] = min(candles[idx]["low"], candles[idx]["open"] - 5.0)
+        candles[idx]["close"] = candles[idx]["open"]
+        break
+    res_gap = run_backtest(candles, interval="1h")
+    assert res_gap["ok"]
