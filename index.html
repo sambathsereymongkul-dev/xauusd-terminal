@@ -3,40 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XAU/USD TradingView Analyst Terminal</title>
+  <title>XAU/USD Zoqira Analyst Terminal</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=11" />
 </head>
-<body class="min-h-screen bg-[#0C0E12] text-[#D1D4DC] flex flex-col">
+<body class="min-h-screen bg-[#0B0E14] text-slate-200 flex flex-col">
 
   <!-- ========================================================= -->
-  <!-- TOP TRADINGVIEW TOOLBAR (h-11)                            -->
+  <!-- TOP HEADER BAR (48px / h-12)                              -->
   <!-- ========================================================= -->
-  <header class="sticky top-0 z-40 h-auto min-h-[2.75rem] bg-[#131722] border-b border-[#2A2E39] px-3 py-1 flex flex-wrap items-center justify-between gap-2">
-    <!-- Left: Symbol + Spot + Timeframes + Mode Switcher -->
+  <header class="sticky top-0 z-40 min-h-[48px] bg-[#111622] border-b border-[#1E2638] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+    <!-- Left: Pulsing Dot + XAUUSD + LIVE SPOT + Timeframes + Mode + Strict -->
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-2 pr-2 border-r border-[#2A2E39]">
-        <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
-        <span class="text-xs font-bold tracking-wider text-white">XAUUSD</span>
-        <span id="live-spot-badge" class="px-1.5 py-0.5 text-[11px] font-mono-num font-bold rounded bg-[#089981]/15 text-[#089981] border border-[#089981]/40">
-          SPOT --
+      <div class="flex items-center gap-2 pr-2.5 border-r border-[#1E2638]">
+        <span class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+        <span class="text-xs font-bold tracking-wider text-[#F59E0B]">XAUUSD</span>
+        <span id="live-spot-badge" class="px-2 py-0.5 text-[11px] font-mono-num font-bold rounded bg-[#0B0E14] text-[#10B981] border border-[#1E2638]">
+          LIVE SPOT --
         </span>
       </div>
 
-      <!-- Timeframes (15m, 1H, 4H, 1D) -->
-      <div class="flex items-center gap-0.5 bg-[#0C0E12] p-0.5 rounded border border-[#2A2E39]" id="interval-switcher">
-        <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">15m</button>
-        <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#2962FF] text-white transition-colors">1H</button>
+      <!-- Timeframes (15M, 1H, 4H, 1D with active #3B82F6 blue) -->
+      <div class="flex items-center gap-0.5 bg-[#0B0E14] p-0.5 rounded border border-[#1E2638]" id="interval-switcher">
+        <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">15M</button>
+        <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#3B82F6] text-white transition-colors">1H</button>
         <button data-interval="240" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">4H</button>
         <button data-interval="D" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-gray-400 hover:text-white transition-colors">1D</button>
       </div>
 
-      <!-- Chart Mode Switcher -->
-      <div class="flex items-center gap-0.5 bg-[#0C0E12] p-0.5 rounded border border-[#2A2E39]" id="chart-mode-switcher">
-        <button data-chart-mode="ema" class="chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#089981]/20 text-[#089981] border border-[#089981]/40 transition-colors">
+      <!-- EMA BUY/SELL vs TradingView Switcher -->
+      <div class="flex items-center gap-0.5 bg-[#0B0E14] p-0.5 rounded border border-[#1E2638]" id="chart-mode-switcher">
+        <button data-chart-mode="ema" class="chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 transition-colors">
           EMA BUY/SELL
         </button>
         <button data-chart-mode="tv" class="chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded text-gray-400 hover:text-white border border-transparent transition-colors">
@@ -44,33 +44,31 @@
         </button>
       </div>
 
-      <!-- Strict Mode Toggle -->
-      <label class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#0C0E12] border border-[#2A2E39] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
+      <!-- Strict A+ Mode Checkbox -->
+      <label class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#0B0E14] border border-[#1E2638] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
         <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#F59E0B] cursor-pointer rounded" />
         <span class="text-[11px] font-semibold text-[#F59E0B]">Strict A+ Mode</span>
       </label>
     </div>
 
-    <!-- Right: Analyze Live + Auto 15s + Live Session Clock -->
+    <!-- Right: Glowing Emerald ANALYZE LIVE + AUTO Pill + Live Session Badge -->
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-1">
-        <button id="auto-analyze-btn" type="button" class="px-3 py-1 rounded bg-[#089981] hover:bg-[#0B826E] disabled:opacity-60 disabled:cursor-wait text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          Analyze Live
+      <div class="flex items-center gap-1.5">
+        <button id="auto-analyze-btn" type="button" class="px-3 py-1 rounded bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 disabled:cursor-wait text-[#0B0E14] text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 shadow-[0_0_12px_rgba(16,185,129,0.35)] transition-colors">
+          <span>⚡</span>
+          <span>ANALYZE LIVE</span>
         </button>
-        <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#089981]/15 hover:bg-[#089981]/25 text-[#089981] border border-[#089981]/40 text-[10px] font-mono-num font-bold uppercase flex items-center gap-1 transition-colors whitespace-nowrap" title="Toggle 15s Auto-Running EMA & Signal Scan">
-          <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#089981] animate-pulse"></span>
+        <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#0B0E14] hover:bg-[#1E2638] text-[#10B981] border border-[#1E2638] text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors whitespace-nowrap" title="Toggle 15s Auto-Running Scan">
+          <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
           <span id="auto-run-label">AUTO 15s</span>
         </button>
       </div>
 
-      <!-- Live Session Clock -->
-      <div id="session-indicator" class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#0C0E12] border border-[#2A2E39] text-[11px]">
+      <!-- Live Session Status Badge -->
+      <div id="session-indicator" class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#0B0E14] border border-[#1E2638] text-[11px]">
         <span id="session-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
-        <span id="session-name" class="font-semibold text-gray-200 tracking-wide">LOADING...</span>
-        <span id="overlap-badge" class="hidden px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/50">
+        <span id="session-name" class="font-semibold text-gray-200 tracking-wide uppercase">LOADING...</span>
+        <span id="overlap-badge" class="hidden px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40">
           OVERLAP
         </span>
         <span class="font-mono-num text-gray-400 hidden sm:inline">
@@ -81,286 +79,264 @@
   </header>
 
   <!-- ========================================================= -->
-  <!-- WORKSPACE: LEFT RAIL + CENTER CHART + RIGHT SIGNAL DESK   -->
+  <!-- MAIN SPLIT WORKSPACE (75% Left Chart / 25% Right Sidebar) -->
   <!-- ========================================================= -->
-  <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+  <main class="flex-1 flex flex-col min-w-0">
+    <div class="grid grid-cols-1 lg:grid-cols-12 border-b border-[#1E2638]">
 
-    <!-- LEFT DRAWING TOOL RAIL (w-11) -->
-    <aside class="hidden lg:flex flex-col items-center w-11 shrink-0 bg-[#131722] border-r border-[#2A2E39] py-2 gap-1.5" aria-label="Terminal Quick Navigation">
-      <button type="button" data-rail-target="chart" title="Chart Workspace" class="rail-btn w-8 h-8 rounded flex items-center justify-center bg-[#2A2E39] text-white transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg>
-      </button>
-      <button type="button" data-rail-target="ema" title="Live EMA Matrix" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
-      </button>
-      <button type="button" data-rail-target="levels" title="Key Levels" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
-      </button>
-      <button type="button" data-rail-target="playbook" title="Strategy Playbooks" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-      </button>
-      <button type="button" data-rail-target="log" title="Analyzed Signals Log" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#1E222D] transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-      </button>
-    </aside>
-
-    <!-- CENTER CHART + RIGHT SIGNAL DESK -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <div class="flex flex-col lg:flex-row min-w-0">
-
-        <!-- MAIN PURE-BLACK CHART AREA -->
-        <section id="chart-workspace" class="flex-1 min-w-0 bg-[#0C0E12] relative">
-          <div id="ema_chart_wrapper" class="relative w-full h-[560px] bg-[#0C0E12]">
-            <div id="ema-chart-legend" class="absolute top-2.5 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-2 text-[11px] font-mono-num bg-[#131722]/90 backdrop-blur-sm px-2.5 py-1 rounded border border-[#2A2E39]">
-              <span class="text-white font-bold">XAUUSD</span>
-              <span class="text-[#F59E0B]">EMA20: <strong id="leg-ema20">--</strong></span>
-              <span class="text-sky-400">EMA50: <strong id="leg-ema50">--</strong></span>
-              <span class="text-purple-400">EMA200: <strong id="leg-ema200">--</strong></span>
-              <span id="leg-ema-signal" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#089981]/15 text-[#089981]">--</span>
-            </div>
-            <div id="ema_chart_container" class="w-full h-full"></div>
+      <!-- LEFT CHART PANEL (75% = 9 cols) -->
+      <section id="chart-workspace" class="lg:col-span-9 min-w-0 bg-[#0B0E14] relative">
+        <div id="ema_chart_wrapper" class="relative w-full h-[580px] bg-[#0B0E14]">
+          <!-- Floating Translucent Top-Left HUD Bar -->
+          <div id="ema-chart-legend" class="absolute top-2.5 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-2 text-[11px] font-mono-num bg-[#111622]/85 backdrop-blur-sm px-2.5 py-1 rounded border border-[#1E2638]">
+            <span class="text-[#F59E0B] font-bold">XAUUSD</span>
+            <span class="text-[#F59E0B]">EMA20: <strong id="leg-ema20">--</strong></span>
+            <span class="text-[#3B82F6]">EMA50: <strong id="leg-ema50">--</strong></span>
+            <span class="text-purple-400">EMA200: <strong id="leg-ema200">--</strong></span>
+            <span id="leg-ema-signal" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981]">WAIT (0/100)</span>
           </div>
+          <div id="ema_chart_container" class="w-full h-full"></div>
+        </div>
 
-          <!-- TradingView Advanced Chart Widget -->
-          <div id="tv_chart_container" class="hidden w-full h-[560px] bg-[#0C0E12]"></div>
-        </section>
+        <!-- TradingView Advanced Chart Widget -->
+        <div id="tv_chart_container" class="hidden w-full h-[580px] bg-[#0B0E14]"></div>
+      </section>
 
-        <!-- RIGHT DOCKED SIGNAL DESK (w-[340px]) -->
-        <aside class="w-full lg:w-[340px] shrink-0 bg-[#131722] border-t lg:border-t-0 lg:border-l border-[#2A2E39] p-3 flex flex-col gap-2.5 lg:h-[560px] lg:overflow-y-auto">
-          <!-- Feed Status -->
-          <div class="flex items-center justify-between text-[10px] font-mono-num text-gray-400 border-b border-[#2A2E39] pb-1.5">
-            <span id="live-feed-source" class="truncate max-w-[185px]">Feed: Ready</span>
-            <span id="last-analyzed-time">Last: --:--:--</span>
+      <!-- RIGHT TELEMETRY SIDEBAR (25% = 3 cols) -->
+      <aside class="lg:col-span-3 min-w-0 bg-[#111622] border-t lg:border-t-0 lg:border-l border-[#1E2638] p-2.5 flex flex-col gap-2 lg:h-[580px] lg:overflow-y-auto">
+        <!-- Feed Status -->
+        <div class="flex items-center justify-between text-[10px] font-mono-num text-gray-400 border-b border-[#1E2638] pb-1.5">
+          <span id="live-feed-source" class="truncate max-w-[180px]">Feed: Ready</span>
+          <span id="last-analyzed-time">Last: --:--:--</span>
+        </div>
+
+        <!-- 4-Column Mini Stat Grid -->
+        <div id="quant-telemetry" class="grid grid-cols-4 gap-1 bg-[#0B0E14] border border-[#1E2638] rounded p-1.5 text-center">
+          <div>
+            <div class="text-[9px] text-gray-500 uppercase tracking-wider">RSI(14)</div>
+            <div id="tel-rsi" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
           </div>
+          <div>
+            <div class="text-[9px] text-gray-500 uppercase tracking-wider">ATR(14)</div>
+            <div id="tel-atr" class="text-[11px] font-mono-num font-bold text-[#F59E0B]">--</div>
+          </div>
+          <div>
+            <div class="text-[9px] text-gray-500 uppercase tracking-wider">EMA 1H</div>
+            <div id="tel-ema" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+          </div>
+          <div>
+            <div class="text-[9px] text-gray-500 uppercase tracking-wider">4H TREND</div>
+            <div id="tel-htf" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+          </div>
+        </div>
 
-          <!-- Quant Telemetry Strip -->
-          <div id="quant-telemetry" class="grid grid-cols-4 gap-1 bg-[#0C0E12] border border-[#2A2E39] rounded p-1.5 text-center">
+        <!-- Order Flow Delta Card (PAXG TAKER DELTA) -->
+        <div id="volume-pressure-box" class="bg-[#0B0E14] border border-[#1E2638] rounded p-2 flex flex-col gap-1">
+          <div class="flex items-center justify-between text-[10px] font-mono-num">
+            <span id="vol-delta-title" class="font-bold text-[#F59E0B] uppercase tracking-wider">PAXG TAKER DELTA</span>
+            <span id="vol-net-delta" class="font-bold text-gray-300">--</span>
+          </div>
+          <div class="flex items-center justify-between text-[10px] font-mono-num">
+            <span class="text-[#10B981] font-bold">BUY: <span id="vol-buy-pct">--%</span></span>
+            <span class="text-[#EF4444] font-bold">SELL: <span id="vol-sell-pct">--%</span></span>
+          </div>
+          <div class="w-full h-1.5 bg-[#EF4444]/85 rounded-full overflow-hidden flex">
+            <div id="vol-buy-bar" class="h-full bg-[#10B981] transition-all duration-300" style="width: 50%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[9px] font-mono-num text-center">
+            <div class="bg-[#111622] border border-[#1E2638] rounded px-1 py-0.5 text-gray-400">15M: <strong id="vol-15m" class="text-gray-200">--</strong></div>
+            <div class="bg-[#111622] border border-[#1E2638] rounded px-1 py-0.5 text-gray-400">1H: <strong id="vol-1h" class="text-gray-200">--</strong></div>
+            <div class="bg-[#111622] border border-[#1E2638] rounded px-1 py-0.5 text-gray-400">4H: <strong id="vol-4h" class="text-gray-200">--</strong></div>
+          </div>
+        </div>
+
+        <!-- Risk & Position Settings Card -->
+        <div class="bg-[#0B0E14] border border-[#1E2638] rounded p-2 flex flex-col gap-1.5 text-[10px]">
+          <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <span class="text-gray-400 uppercase tracking-wider text-[9px] font-semibold">USD News Blackout</span>
+            <input id="news-blackout-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#EF4444] cursor-pointer rounded" />
+          </label>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-gray-400 uppercase tracking-wider text-[9px]">SL Mode</span>
+            <select id="sl-mode-select" autocomplete="off" class="terminal-input px-1.5 py-0.5 rounded text-[10px] font-bold text-[#10B981]">
+              <option value="ATR_1_5" selected>ATR stop (1.5x ATR, 2.5R)</option>
+              <option value="SAFE_10_12">Fixed $10–$12 SL (Exp)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-4 gap-1 pt-1 border-t border-[#1E2638]">
             <div>
-              <div class="text-[9px] text-gray-500 uppercase">RSI(14)</div>
-              <div id="tel-rsi" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+              <label for="risk-balance" class="block text-[9px] text-gray-500 uppercase">Balance</label>
+              <input id="risk-balance" type="number" step="500" value="10000" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
             </div>
             <div>
-              <div class="text-[9px] text-gray-500 uppercase">ATR(14)</div>
-              <div id="tel-atr" class="text-[11px] font-mono-num font-bold text-[#F59E0B]">--</div>
+              <label for="risk-pct" class="block text-[9px] text-gray-500 uppercase">Risk %</label>
+              <input id="risk-pct" type="number" step="0.25" min="0.1" max="5" value="1.0" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
             </div>
             <div>
-              <div class="text-[9px] text-gray-500 uppercase">EMA 1H</div>
-              <div id="tel-ema" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+              <label for="risk-max-open" class="block text-[9px] text-gray-500 uppercase">Max Pos</label>
+              <input id="risk-max-open" type="number" min="1" max="10" value="3" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
             </div>
             <div>
-              <div class="text-[9px] text-gray-500 uppercase">4H Trend</div>
-              <div id="tel-htf" class="text-[11px] font-mono-num font-bold text-gray-200">--</div>
+              <label for="risk-max-daily-loss" class="block text-[9px] text-gray-500 uppercase">Max DD%</label>
+              <input id="risk-max-daily-loss" type="number" step="0.5" min="0.5" max="10" value="3.0" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
             </div>
           </div>
+        </div>
 
-          <!-- Volume Delta -->
-          <div id="volume-pressure-box" class="bg-[#0C0E12] border border-[#2A2E39] rounded p-2 flex flex-col gap-1">
-            <div class="flex items-center justify-between text-[10px] font-mono-num">
-              <span id="vol-delta-title" class="font-bold text-[#F59E0B] uppercase">TAKER DELTA</span>
-              <span id="vol-net-delta" class="font-bold text-gray-300">--</span>
-            </div>
-            <div class="flex items-center justify-between text-[10px] font-mono-num">
-              <span class="text-[#089981] font-bold">BUY: <span id="vol-buy-pct">--%</span></span>
-              <span class="text-[#F23645] font-bold">SELL: <span id="vol-sell-pct">--%</span></span>
-            </div>
-            <div class="w-full h-1.5 bg-[#F23645]/80 rounded-full overflow-hidden flex">
-              <div id="vol-buy-bar" class="h-full bg-[#089981] transition-all duration-300" style="width: 50%"></div>
-            </div>
-            <div class="grid grid-cols-3 gap-1 text-[9px] font-mono-num text-center">
-              <div class="bg-[#131722] rounded px-1 py-0.5 text-gray-400">15M: <strong id="vol-15m" class="text-gray-200">--</strong></div>
-              <div class="bg-[#131722] rounded px-1 py-0.5 text-gray-400">1H: <strong id="vol-1h" class="text-gray-200">--</strong></div>
-              <div class="bg-[#131722] rounded px-1 py-0.5 text-gray-400">4H: <strong id="vol-4h" class="text-gray-200">--</strong></div>
-            </div>
-          </div>
+        <!-- Signal Timeframe Filter Bar -->
+        <div id="mtf-tabs" class="grid grid-cols-4 gap-1 bg-[#0B0E14] p-0.5 rounded border border-[#1E2638]">
+          <button data-tf-tab="ALL" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold bg-[#3B82F6] text-white transition-colors">ALL</button>
+          <button data-tf-tab="15M" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">15M</button>
+          <button data-tf-tab="1H" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">1H</button>
+          <button data-tf-tab="4H" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">4H</button>
+        </div>
 
-          <!-- Compact Controls -->
-          <div class="bg-[#0C0E12] border border-[#2A2E39] rounded p-2 flex flex-col gap-1.5 text-[10px]">
-            <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
-              <span class="text-gray-400">USD News Blackout (NFP/CPI/FOMC)</span>
-              <input id="news-blackout-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#F23645] cursor-pointer rounded" />
-            </label>
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-gray-300">SL Mode</span>
-              <select id="sl-mode-select" autocomplete="off" class="terminal-input px-1.5 py-0.5 rounded text-[10px] font-bold text-[#089981]">
-                <option value="ATR_1_5" selected>ATR stop (1.5x ATR, 2.5R)</option>
-                <option value="SAFE_10_12">Fixed $10–$12 SL (Exp)</option>
+        <!-- Active AI Signal Cards Container -->
+        <div id="mtf-signals-container" class="flex flex-col gap-2">
+          <!-- Populated dynamically by js/analyzer.js -->
+        </div>
+
+        <!-- Collapsible Manual Setup Validator -->
+        <details class="bg-[#0B0E14] border border-[#1E2638] rounded p-2 text-[11px]">
+          <summary class="cursor-pointer font-bold text-gray-400 uppercase tracking-wider text-[10px] select-none">
+            Manual Setup Validator
+          </summary>
+          <form id="validate-signal-form" class="flex flex-col gap-1.5 mt-2">
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="val-direction" class="terminal-input px-2 py-1 rounded text-[11px] font-bold">
+                <option value="BUY">BUY / LONG</option>
+                <option value="SELL">SELL / SHORT</option>
               </select>
+              <input id="val-entry" type="number" step="0.01" value="3633.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
             </div>
-            <div class="grid grid-cols-4 gap-1 pt-1 border-t border-[#2A2E39]">
-              <div>
-                <label for="risk-balance" class="block text-[9px] text-gray-500">Bal ($)</label>
-                <input id="risk-balance" type="number" step="500" value="10000" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
-              </div>
-              <div>
-                <label for="risk-pct" class="block text-[9px] text-gray-500">Risk %</label>
-                <input id="risk-pct" type="number" step="0.25" min="0.1" max="5" value="1.0" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
-              </div>
-              <div>
-                <label for="risk-max-open" class="block text-[9px] text-gray-500">Max Pos</label>
-                <input id="risk-max-open" type="number" min="1" max="10" value="3" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
-              </div>
-              <div>
-                <label for="risk-max-daily-loss" class="block text-[9px] text-gray-500">Max DD%</label>
-                <input id="risk-max-daily-loss" type="number" step="0.5" min="0.5" max="10" value="3.0" class="terminal-input w-full px-1 py-0.5 rounded font-mono-num text-[10px]" />
-              </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="val-sl" type="number" step="0.01" value="3628.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
+              <input id="val-tp" type="number" step="0.01" value="3663.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
             </div>
-          </div>
-
-          <!-- MTF Signal Tabs -->
-          <div id="mtf-tabs" class="grid grid-cols-4 gap-1 bg-[#0C0E12] p-0.5 rounded border border-[#2A2E39]">
-            <button data-tf-tab="ALL" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold bg-[#2962FF] text-white transition-colors">ALL</button>
-            <button data-tf-tab="15M" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">15M</button>
-            <button data-tf-tab="1H" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">1H</button>
-            <button data-tf-tab="4H" class="mtf-tab-btn px-2 py-1 rounded text-[10px] font-bold text-gray-400 hover:text-white transition-colors">4H</button>
-          </div>
-
-          <!-- MTF Signal Cards Container -->
-          <div id="mtf-signals-container" class="flex flex-col gap-2">
-            <!-- Populated dynamically by js/analyzer.js -->
-          </div>
-
-          <!-- Collapsible Setup Validator (Mode B) -->
-          <details class="bg-[#0C0E12] border border-[#2A2E39] rounded p-2 text-[11px]">
-            <summary class="cursor-pointer font-bold text-gray-300 uppercase tracking-wider text-[10px] select-none">
-              Manual Setup Validator (Mode B)
-            </summary>
-            <form id="validate-signal-form" class="flex flex-col gap-1.5 mt-2">
-              <div class="grid grid-cols-2 gap-1.5">
-                <select id="val-direction" class="terminal-input px-2 py-1 rounded text-[11px] font-bold">
-                  <option value="BUY">BUY / LONG</option>
-                  <option value="SELL">SELL / SHORT</option>
-                </select>
-                <input id="val-entry" type="number" step="0.01" value="3633.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
-              </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <input id="val-sl" type="number" step="0.01" value="3628.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
-                <input id="val-tp" type="number" step="0.01" value="3663.00" class="terminal-input px-2 py-1 rounded text-[11px] font-mono-num" required />
-              </div>
-              <button type="submit" class="w-full py-1.5 rounded bg-[#1E222D] hover:bg-[#2A2E39] border border-[#2A2E39] text-[10px] font-bold uppercase text-white">
-                Analyze Idea
-              </button>
-            </form>
-            <div id="signal-audit-card" class="mt-2 flex flex-col gap-1.5">
-              <div class="flex items-center justify-between">
-                <span id="audit-verdict-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#089981]/15 text-[#089981] border border-[#089981]/40">VALIDATED</span>
-                <span id="audit-rr-badge" class="text-[11px] font-mono-num font-bold text-[#089981]">R:R 1 : 6.00</span>
-              </div>
-              <div id="audit-checks" class="flex flex-col gap-1 text-[10px]"></div>
-              <button id="save-audit-signal-btn" type="button" class="w-full py-1 rounded bg-[#1E222D] hover:bg-[#2A2E39] border border-[#2A2E39] text-[10px] font-semibold text-[#F59E0B]">
-                Save Audited Idea
-              </button>
+            <button type="submit" class="w-full py-1.5 rounded bg-[#161D2C] hover:bg-[#1E2638] border border-[#1E2638] text-[10px] font-bold uppercase text-white">
+              Analyze Idea
+            </button>
+          </form>
+          <div id="signal-audit-card" class="mt-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span id="audit-verdict-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">VALIDATED</span>
+              <span id="audit-rr-badge" class="text-[11px] font-mono-num font-bold text-[#10B981]">R:R 1 : 6.00</span>
             </div>
-          </details>
-        </aside>
+            <div id="audit-checks" class="flex flex-col gap-1 text-[10px]"></div>
+            <button id="save-audit-signal-btn" type="button" class="w-full py-1 rounded bg-[#161D2C] hover:bg-[#1E2638] border border-[#1E2638] text-[10px] font-semibold text-[#F59E0B]">
+              Save Audited Idea
+            </button>
+          </div>
+        </details>
+      </aside>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- BOTTOM HISTORY & ANALYTICS DRAWER                         -->
+    <!-- ========================================================= -->
+    <section id="bottom-drawer" class="bg-[#111622] flex flex-col">
+      <!-- Drawer Navigation Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#1E2638] bg-[#0B0E14]">
+        <div id="drawer-tabs" class="flex flex-wrap items-center gap-1">
+          <button type="button" data-drawer-tab="log" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#111622] text-white border border-[#1E2638] transition-colors">
+            Analyzed Signals Log
+          </button>
+          <button type="button" data-drawer-tab="ema" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
+            Live EMA Matrix
+          </button>
+          <button type="button" data-drawer-tab="levels" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
+            Key Levels
+          </button>
+          <button type="button" data-drawer-tab="playbook" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
+            Strategy Rules
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="px-2 py-0.5 rounded bg-[#111622] border border-[#1E2638] text-gray-300">
+            Total: <strong id="stat-total" class="font-mono-num text-white">0</strong>
+          </span>
+          <span class="px-2 py-0.5 rounded bg-[#111622] border border-[#1E2638] text-gray-300">
+            TP Hit %: <strong id="stat-winrate" class="font-mono-num text-[#10B981]">0.0%</strong>
+          </span>
+          <span class="px-2 py-0.5 rounded bg-[#111622] border border-[#1E2638] text-gray-300" title="Checklist score of how many rules agree. It is not a probability of winning.">
+            Avg Rule score: <strong id="stat-avg-conf" class="font-mono-num text-[#F59E0B]">0/100</strong>
+          </span>
+          <button id="export-csv-btn" type="button" class="px-2.5 py-0.5 rounded bg-[#111622] hover:bg-[#1E2638] border border-[#1E2638] text-[11px] font-semibold text-gray-200 transition-colors">
+            Export CSV
+          </button>
+        </div>
       </div>
 
-      <!-- ========================================================= -->
-      <!-- BOTTOM TABBED DRAWER (Log | EMA Matrix | Levels | Rules)  -->
-      <!-- ========================================================= -->
-      <section id="bottom-drawer" class="bg-[#131722] border-t border-[#2A2E39] flex flex-col">
-        <!-- Drawer Tab Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#2A2E39] bg-[#0C0E12]">
-          <div id="drawer-tabs" class="flex flex-wrap items-center gap-1">
-            <button type="button" data-drawer-tab="log" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-bold bg-[#131722] text-white border border-[#2A2E39] transition-colors">
-              Analyzed Signals Log
-            </button>
-            <button type="button" data-drawer-tab="ema" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
-              Live EMA Matrix
-            </button>
-            <button type="button" data-drawer-tab="levels" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
-              Key Levels
-            </button>
-            <button type="button" data-drawer-tab="playbook" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-gray-400 hover:text-white border border-transparent transition-colors">
-              Strategy Rules
-            </button>
-          </div>
+      <!-- Tab 1: Analyzed Signals Log -->
+      <div id="drawer-panel-log" class="drawer-panel p-3 overflow-x-auto max-h-[340px] overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-[#1E2638] text-[10px] uppercase tracking-wider text-gray-400 bg-[#0B0E14]">
+              <th class="py-2 px-3 font-semibold">Date / Time</th>
+              <th class="py-2 px-3 font-semibold">Mode</th>
+              <th class="py-2 px-3 font-semibold">Session</th>
+              <th class="py-2 px-3 font-semibold">Direction</th>
+              <th class="py-2 px-3 font-semibold text-center" title="Checklist score of how many rules agree. It is not a probability of winning.">Rule score</th>
+              <th class="py-2 px-3 font-semibold text-right">Entry</th>
+              <th class="py-2 px-3 font-semibold text-right">SL</th>
+              <th class="py-2 px-3 font-semibold text-right">TP1 / TP2</th>
+              <th class="py-2 px-3 font-semibold text-right">R:R</th>
+              <th class="py-2 px-3 font-semibold text-center">Status</th>
+              <th class="py-2 px-3 font-semibold text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="journal-tbody" class="divide-y divide-[#1E2638]">
+            <!-- Populated by js/journal.js -->
+          </tbody>
+        </table>
+      </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-[11px]">
-            <span class="px-2 py-0.5 rounded bg-[#131722] border border-[#2A2E39] text-gray-300">
-              Total: <strong id="stat-total" class="font-mono-num text-white">0</strong>
-            </span>
-            <span class="px-2 py-0.5 rounded bg-[#131722] border border-[#2A2E39] text-gray-300">
-              TP Hit: <strong id="stat-winrate" class="font-mono-num text-[#089981]">0.0%</strong>
-            </span>
-            <span class="px-2 py-0.5 rounded bg-[#131722] border border-[#2A2E39] text-gray-300" title="Checklist score of how many rules agree. It is not a probability of winning.">
-              Avg Rule score: <strong id="stat-avg-conf" class="font-mono-num text-[#F59E0B]">0/100</strong>
-            </span>
-            <button id="export-csv-btn" type="button" class="px-2.5 py-0.5 rounded bg-[#131722] hover:bg-[#1E222D] border border-[#2A2E39] text-[11px] font-semibold text-gray-200 transition-colors">
-              Export CSV
-            </button>
+      <!-- Tab 2: Live EMA Matrix -->
+      <div id="drawer-panel-ema" class="drawer-panel hidden p-3 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="ema-cross-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+            ANALYZING...
+          </span>
+          <div id="ema-tf-tabs" class="flex items-center gap-1 bg-[#0B0E14] p-0.5 rounded border border-[#1E2638]">
+            <button data-ema-tf="15M" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-gray-400 hover:text-white transition-colors">15M</button>
+            <button data-ema-tf="1H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded bg-[#3B82F6] text-white transition-colors">1H</button>
+            <button data-ema-tf="4H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-gray-400 hover:text-white transition-colors">4H</button>
           </div>
         </div>
-
-        <!-- Tab 1: Analyzed Signals Log -->
-        <div id="drawer-panel-log" class="drawer-panel p-3 overflow-x-auto max-h-[320px] overflow-y-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-[#2A2E39] text-[11px] uppercase tracking-wider text-gray-400 bg-[#0C0E12]">
-                <th class="py-2 px-3 font-semibold">Date / Time</th>
-                <th class="py-2 px-3 font-semibold">Mode</th>
-                <th class="py-2 px-3 font-semibold">Session</th>
-                <th class="py-2 px-3 font-semibold">Direction</th>
-                <th class="py-2 px-3 font-semibold text-center" title="Checklist score of how many rules agree. It is not a probability of winning.">Rule score</th>
-                <th class="py-2 px-3 font-semibold text-right">Entry</th>
-                <th class="py-2 px-3 font-semibold text-right">SL</th>
-                <th class="py-2 px-3 font-semibold text-right">TP1 / TP2</th>
-                <th class="py-2 px-3 font-semibold text-right">R:R</th>
-                <th class="py-2 px-3 font-semibold text-center">Status</th>
-                <th class="py-2 px-3 font-semibold text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody id="journal-tbody" class="divide-y divide-[#2A2E39]">
-              <!-- Populated by js/journal.js -->
-            </tbody>
-          </table>
+        <div id="ema-matrix-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Populated by js/analyzer.js -->
         </div>
+      </div>
 
-        <!-- Tab 2: Live EMA Matrix -->
-        <div id="drawer-panel-ema" class="drawer-panel hidden p-3 flex flex-col gap-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="ema-cross-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#089981]/15 text-[#089981] border border-[#089981]/40">
-              ANALYZING...
-            </span>
-            <div id="ema-tf-tabs" class="flex items-center gap-1 bg-[#0C0E12] p-0.5 rounded border border-[#2A2E39]">
-              <button data-ema-tf="15M" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-gray-400 hover:text-white transition-colors">15M</button>
-              <button data-ema-tf="1H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded bg-[#F59E0B] text-[#0C0E12] transition-colors">1H</button>
-              <button data-ema-tf="4H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-gray-400 hover:text-white transition-colors">4H</button>
-            </div>
-          </div>
-          <div id="ema-matrix-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <!-- Populated by js/analyzer.js -->
-          </div>
+      <!-- Tab 3: Key Levels -->
+      <div id="drawer-panel-levels" class="drawer-panel hidden p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-300">Institutional Key Price Levels</span>
+          <button id="reset-levels-btn" class="text-[11px] text-gray-400 hover:text-[#F59E0B] transition-colors">
+            Reset Defaults
+          </button>
         </div>
+        <div id="key-levels-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Populated by js/levels.js -->
+        </div>
+      </div>
 
-        <!-- Tab 3: Key Levels -->
-        <div id="drawer-panel-levels" class="drawer-panel hidden p-3 flex flex-col gap-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-gray-300">Institutional Key Price Levels</span>
-            <button id="reset-levels-btn" class="text-[11px] text-gray-400 hover:text-[#F59E0B] transition-colors">
-              Reset Defaults
-            </button>
-          </div>
-          <div id="key-levels-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <!-- Populated by js/levels.js -->
-          </div>
+      <!-- Tab 4: Strategy Rules -->
+      <div id="drawer-panel-playbook" class="drawer-panel hidden p-3 flex flex-col gap-3">
+        <div id="playbook-tabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-[#0B0E14] p-1 rounded border border-[#1E2638]">
+          <button type="button" data-strat="ict" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">1. ICT FVG</button>
+          <button type="button" data-strat="bbma" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">2. BBMA</button>
+          <button type="button" data-strat="overlap" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">3. London-NY</button>
+          <button type="button" data-strat="abc" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">4. A-B-C MSS</button>
+          <button type="button" data-strat="range" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">5. Range</button>
         </div>
-
-        <!-- Tab 4: Strategy Rules -->
-        <div id="drawer-panel-playbook" class="drawer-panel hidden p-3 flex flex-col gap-3">
-          <div id="playbook-tabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-[#0C0E12] p-1 rounded border border-[#2A2E39]">
-            <button type="button" data-strat="ict" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">1. ICT FVG</button>
-            <button type="button" data-strat="bbma" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">2. BBMA</button>
-            <button type="button" data-strat="overlap" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">3. London-NY</button>
-            <button type="button" data-strat="abc" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">4. A-B-C MSS</button>
-            <button type="button" data-strat="range" class="playbook-tab px-2.5 py-1.5 rounded text-xs font-semibold text-center transition-colors text-gray-400 hover:text-white border border-transparent">5. Range</button>
-          </div>
-          <div id="playbook-content" class="bg-[#0C0E12] border border-[#2A2E39] rounded p-3 flex flex-col gap-2">
-            <!-- Populated by js/playbook.js -->
-          </div>
+        <div id="playbook-content" class="bg-[#0B0E14] border border-[#1E2638] rounded p-3 flex flex-col gap-2">
+          <!-- Populated by js/playbook.js -->
         </div>
-      </section>
-    </div>
-  </div>
+      </div>
+    </section>
+  </main>
 
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -369,14 +345,14 @@
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <script type="text/javascript" src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-  <!-- Modular Application Scripts (Backtesting & Python modules removed from UI) -->
+  <!-- Modular Application Scripts -->
   <script src="js/session.js?v=6"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=8"></script>
-  <script src="js/emaChart.js?v=10"></script>
+  <script src="js/emaChart.js?v=11"></script>
   <script src="js/analyzer.js?v=10"></script>
   <script src="js/journal.js?v=7"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>
