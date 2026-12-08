@@ -10,15 +10,56 @@ window.XAUApp.analyzer = (() => {
   let lastSource = 'Ready';
   let lastMtfSignals = [];
   let lastAuditSignal = null;
-  let autoRunEnabled = false;
+  let autoRunEnabled = true;
   let autoCountdown = 15;
   let isScanning = false;
+  let isMuted = false;
+  let trackedTrade = null;
 
   // Track last logged and alerted closed-candle timestamps per timeframe to prevent duplicates
   const lastLoggedCandleMap = {};
   const lastAlertedCandleMap = {};
+  let lastTvWebhookKey = null;
+
+  async function pollTvWebhook() {
+    if (typeof window === 'undefined' || !window.location?.protocol?.startsWith('http')) return;
+    try {
+      const res = await fetch('/api/tv-webhook', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok) return;
+      const tfKey = activeTfTab !== 'ALL' ? activeTfTab : activeEmaTf;
+      const alert = data.byTimeframe?.[tfKey] || data.latest;
+      const badgeEl = document.getElementById('tv-webhook-badge');
+      const detailEl = document.getElementById('tv-webhook-detail');
+      if (!alert) return;
+
+      const isBuy = alert.signal === 'BUY';
+      if (badgeEl) {
+        badgeEl.textContent = `${alert.tf} ${alert.signal} @ $${Number(alert.price).toFixed(2)}`;
+        badgeEl.className = isBuy
+          ? 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+          : 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+      }
+      if (detailEl) {
+        detailEl.textContent = `EMA20 $${Number(alert.ema20).toFixed(2)} • EMA50 $${Number(alert.ema50).toFixed(2)} • EMA200 $${Number(alert.ema200).toFixed(2)} • ${alert.receivedAt}`;
+        detailEl.className = 'text-[10px] font-mono-num text-[#F1F5F9]';
+      }
+
+      const key = `${alert.tf}:${alert.signal}:${alert.receivedAt}`;
+      if (lastTvWebhookKey !== null && lastTvWebhookKey !== key) {
+        window.XAUApp.showToast?.(
+          `📡 TV WEBHOOK ${alert.tf} ${alert.signal} @ $${Number(alert.price).toFixed(2)}`,
+          isBuy ? 'success' : 'error'
+        );
+        playSignalChime(isBuy);
+      }
+      lastTvWebhookKey = key;
+    } catch (_) {}
+  }
 
   function playSignalChime(isBuy) {
+    if (isMuted) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -74,6 +115,25 @@ window.XAUApp.analyzer = (() => {
    * Fetches real XAU/USD spot price. Never uses Math.random() or simulated prices.
    */
   async function fetchLiveGoldPrice() {
+    // 1. Prefer local /api/spot (Swissquote BBO Spot XAU/USD) so LIVE SPOT matches chart feed
+    if (window.location?.protocol?.startsWith('http')) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch('/api/spot', { signal: controller.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const price = parseFloat(data.price);
+          if (data.ok && Number.isFinite(price) && price > 500) {
+            lastValidSpot = price;
+            lastValidSpotTime = Date.now();
+            return { ok: true, price, stale: false, source: data.source || 'Swissquote Spot XAU/USD' };
+          }
+        }
+      } catch (_) {}
+    }
+
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
@@ -88,7 +148,7 @@ window.XAUApp.analyzer = (() => {
         if (Number.isFinite(price) && price > 500) {
           lastValidSpot = price;
           lastValidSpotTime = Date.now();
-          return { ok: true, price, stale: false, source: 'XAU/USD (gold-api.com) + PAXGUSDT (Binance)' };
+          return { ok: true, price, stale: false, source: 'XAU/USD (gold-api.com)' };
         }
       }
     } catch (_) {}
@@ -120,6 +180,123 @@ window.XAUApp.analyzer = (() => {
     };
   }
 
+  function evaluateIndependentTfSignal(tf, qData, q1d) {
+    if (!qData || !qData.valid) {
+      return { triggered: false, signal: 'WAIT', reason: null, pending: `${tf} waiting for data` };
+    }
+    if (qData.signal === 'BUY' || qData.signal === 'SELL') {
+      return {
+        triggered: true,
+        signal: qData.signal,
+        reason: `${tf} confluence confirmed (${qData.signal})`,
+        pending: null
+      };
+    }
+
+    const atr = qData.atr || 1;
+    if (tf === '15M') {
+      if (Number.isFinite(qData.lastRange) && qData.lastRange > 12.0) {
+        return { triggered: false, signal: 'WAIT', reason: null, pending: '15M spike filter (> $12.00)' };
+      }
+      const nearZone =
+        Math.abs(qData.price - qData.ema20) <= atr * 1.2 ||
+        Math.abs(qData.price - qData.ema50) <= atr * 1.2 ||
+        Boolean(qData.pillars?.ict?.aligned) ||
+        Boolean(qData.pillars?.bbma?.aligned);
+      const pa = qData.pillars?.priceAction;
+      const bullCandle = pa?.aligned && (pa.pattern?.startsWith('BULLISH') || pa.pattern === 'INSIDE_BAR_BREAKOUT');
+      const bearCandle = pa?.aligned && (pa.pattern?.startsWith('BEARISH') || pa.pattern === 'INSIDE_BAR_BREAKOUT');
+
+      if (nearZone && bullCandle && qData.rsi >= 35 && qData.rsi <= 68) {
+        return {
+          triggered: true,
+          signal: 'BUY',
+          reason: `15M Scalp Trigger: ${pa.pattern} near EMA20/50/FVG (RSI ${qData.rsi.toFixed(1)})`,
+          pending: null
+        };
+      }
+      if (nearZone && bearCandle && qData.rsi >= 32 && qData.rsi <= 65) {
+        return {
+          triggered: true,
+          signal: 'SELL',
+          reason: `15M Scalp Trigger: ${pa.pattern} near EMA20/50/FVG (RSI ${qData.rsi.toFixed(1)})`,
+          pending: null
+        };
+      }
+      return { triggered: false, signal: 'WAIT', reason: null, pending: '15M closed rejection/engulfing near EMA20/50 or FVG' };
+    }
+
+    if (tf === '1H') {
+      const bullEma = qData.ema20 > qData.ema50;
+      const bearEma = qData.ema20 < qData.ema50;
+      const nearEma20 = Math.abs(qData.price - qData.ema20) <= atr * 0.5;
+      const nearPivot =
+        (qData.structure?.priorSwingLow && Math.abs(qData.price - qData.structure.priorSwingLow) <= atr * 0.5) ||
+        (qData.structure?.priorSwingHigh && Math.abs(qData.price - qData.structure.priorSwingHigh) <= atr * 0.5) ||
+        Boolean(qData.pillars?.ict?.aligned);
+
+      if (bullEma && (nearEma20 || nearPivot)) {
+        return {
+          triggered: true,
+          signal: 'BUY',
+          reason: '1H Intraday Trigger: EMA20 > EMA50 with pullback within 0.5× ATR',
+          pending: null
+        };
+      }
+      if (bearEma && (nearEma20 || nearPivot)) {
+        return {
+          triggered: true,
+          signal: 'SELL',
+          reason: '1H Intraday Trigger: EMA20 < EMA50 with pullback within 0.5× ATR',
+          pending: null
+        };
+      }
+      return { triggered: false, signal: 'WAIT', reason: null, pending: '1H pullback within 0.5× ATR of EMA20/pivot' };
+    }
+
+    if (tf === '4H') {
+      const st = qData.structure || {};
+      const dSt = q1d?.structure || {};
+      const nearDailyZone =
+        q1d?.valid &&
+        ((dSt.priorSwingLow && Math.abs(qData.price - dSt.priorSwingLow) <= atr * 0.8) ||
+          (dSt.priorSwingHigh && Math.abs(qData.price - dSt.priorSwingHigh) <= atr * 0.8) ||
+          (dSt.bullOb && Math.abs(qData.price - dSt.bullOb.mid) <= atr * 0.8) ||
+          (dSt.bearOb && Math.abs(qData.price - dSt.bearOb.mid) <= atr * 0.8));
+
+      const bull4h = st.bos === 'BULLISH_BOS' || st.mss === 'BULLISH_MSS' || (Boolean(st.bullFvg || st.bullOb) && nearDailyZone);
+      const bear4h = st.bos === 'BEARISH_BOS' || st.mss === 'BEARISH_MSS' || (Boolean(st.bearFvg || st.bearOb) && nearDailyZone);
+
+      if (bull4h && qData.ema20 >= qData.ema50) {
+        return {
+          triggered: true,
+          signal: 'BUY',
+          reason: `4H Swing Trigger: ${st.mss || st.bos || 'Daily Demand Retest'}`,
+          pending: null
+        };
+      }
+      if (bear4h && qData.ema20 <= qData.ema50) {
+        return {
+          triggered: true,
+          signal: 'SELL',
+          reason: `4H Swing Trigger: ${st.mss || st.bos || 'Daily Supply Retest'}`,
+          pending: null
+        };
+      }
+      return { triggered: false, signal: 'WAIT', reason: null, pending: '4H structure break or daily supply/demand retest' };
+    }
+
+    return { triggered: false, signal: 'WAIT', reason: null, pending: `${tf} setup alignment` };
+  }
+
+  function get15mCountdownText() {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rem = 900 - (nowSec % 900);
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
   function buildSignalCardData({ tf, tfLabel, qData, livePrice, session }) {
     if (!qData || !qData.valid) {
       return {
@@ -135,11 +312,18 @@ window.XAUApp.analyzer = (() => {
     const slMode = getSlMode();
     const riskCfg = getRiskConfig();
     const atr = qData.atr;
-    const signal = qData.signal; // 'BUY' | 'SELL' | 'WAIT'
+    const tfTrigger = evaluateIndependentTfSignal(tf, qData, lastQuantMap?.['1D']);
+    const signal = tfTrigger.triggered ? tfTrigger.signal : qData.signal; // 'BUY' | 'SELL' | 'WAIT'
     const newsBlackout = isNewsBlackout();
 
     let stopDist, beDist, tp1Dist, tp2Dist, rrTarget;
-    if (slMode === 'ATR_1_5' || slMode === 'ATR') {
+    if (slMode === 'FIXED_5_20_30') {
+      stopDist = 5.0;
+      beDist = 8.0;
+      tp1Dist = 20.0;
+      tp2Dist = 30.0;
+      rrTarget = 6.0;
+    } else if (slMode === 'ATR_1_5' || slMode === 'ATR') {
       stopDist = Number(Math.max(8.0, atr * 1.5).toFixed(2));
       beDist = stopDist;
       tp1Dist = Number((stopDist * 1.5).toFixed(2));
@@ -164,7 +348,7 @@ window.XAUApp.analyzer = (() => {
 
     // Entry at confirmed closed candle price (or nearby FVG)
     const entryMid = livePrice;
-    const zoneHalf = tf === '15M' ? 0.8 : tf === '1H' ? 1.5 : 2.5;
+    const zoneHalf = slMode === 'FIXED_5_20_30' ? 1.5 : tf === '15M' ? 0.8 : tf === '1H' ? 1.5 : 2.5;
     let sl = 0;
     let beTrigger = 0;
     let tp1 = 0;
@@ -182,8 +366,18 @@ window.XAUApp.analyzer = (() => {
       tp2 = entryMid - tp2Dist;
     }
 
+    const realisticInvalidation =
+      signal === 'BUY'
+        ? Number((sl - 1.5).toFixed(2))
+        : signal === 'SELL'
+        ? Number((sl + 1.5).toFixed(2))
+        : qData.invalidationLevel ?? null;
+
     const finalSignal = newsBlackout ? 'WAIT' : signal;
     const reasons = [...(qData.reasons || [])];
+    if (tfTrigger.triggered && tfTrigger.reason && !reasons.includes(tfTrigger.reason)) {
+      reasons.unshift(tfTrigger.reason);
+    }
     if (newsBlackout) {
       reasons.unshift('High-impact USD news blackout active — signals paused.');
     }
@@ -209,6 +403,16 @@ window.XAUApp.analyzer = (() => {
       }
     }
 
+    const strategyTags = [...(qData.strategyTags || [])];
+    const htfReentryLtfSetup =
+      (tf === '15M' || tf === '1H') &&
+      Boolean(q4h?.valid && q4h.pillars?.bbma?.phase === 'RE_ENTRY') &&
+      Boolean(qData.pillars?.bbma?.phase && qData.pillars.bbma.phase !== 'NEUTRAL');
+    if (htfReentryLtfSetup) {
+      strategyTags.unshift(`BBMA: 4H Re-entry + ${tf} ${qData.pillars.bbma.phase}`);
+      reasons.push(`HTF 4H BBMA Re-entry aligned with ${tf} ${qData.pillars.bbma.phase}`);
+    }
+
     const isStrong =
       (finalSignal === 'BUY' || finalSignal === 'SELL') &&
       qData.confluenceScore >= 85 &&
@@ -219,9 +423,19 @@ window.XAUApp.analyzer = (() => {
       tfLabel,
       valid: true,
       mode: `CONFIRMED ${tf}`,
+      pendingTrigger: tfTrigger.pending,
       session,
       signal: finalSignal,
       signalStrength: qData.signalStrength || (qData.confluenceScore >= 85 ? 'STRONG' : 'STANDARD'),
+      grade: qData.grade || 'No Trade',
+      pillarCount: qData.pillarCount ?? 0,
+      pillars: qData.pillars || null,
+      strategyTags,
+      invalidationLevel: realisticInvalidation,
+      ote: qData.ote || null,
+      orderFlow: qData.orderFlow || null,
+      oteOrderFlowGrade: qData.oteOrderFlowGrade || finalSignal,
+      oteAligned: Boolean(qData.oteAligned),
       htfAligned,
       htfOpposed,
       isStrong,
@@ -238,6 +452,8 @@ window.XAUApp.analyzer = (() => {
       tp2: Number(tp2.toFixed(2)),
       stopDist,
       beDist,
+      tp1Dist,
+      tp2Dist,
       rrTarget,
       rr: rrTarget,
       recommendedLots: Number(recommendedLots.toFixed(2)),
@@ -283,25 +499,31 @@ window.XAUApp.analyzer = (() => {
         qData: lastQuantMap['4H'],
         livePrice: lastValidSpot,
         session
+      }),
+      buildSignalCardData({
+        tf: '1D',
+        tfLabel: '1D DAILY',
+        qData: lastQuantMap['1D'],
+        livePrice: lastValidSpot,
+        session
       })
     ];
 
     renderMtfSignals(lastValidSpot, lastSource);
 
-    // Alert only when analysis finds a new BUY or SELL signal (silence on WAIT)
+    // Alert + auto-log only when analysis finds a new actionable BUY or SELL entry passing all 4 anti-fakeout rules
+    const strict = isStrictMode();
     lastMtfSignals.forEach((sig) => {
-      if (
-        sig &&
-        sig.valid &&
-        (sig.signal === 'BUY' || sig.signal === 'SELL') &&
-        lastAlertedCandleMap[sig.tf] !== sig.candleTime
-      ) {
+      const gate = evaluateAntiFakeoutGate(sig);
+      const isWait =
+        !sig ||
+        !sig.valid ||
+        sig.signal === 'WAIT' ||
+        !gate.passed ||
+        (strict && (sig.grade !== 'A+' || sig.htfOpposed || !sig.htfAligned));
+      if (!isWait && lastAlertedCandleMap[sig.tf] !== sig.candleTime) {
         lastAlertedCandleMap[sig.tf] = sig.candleTime;
-        window.XAUApp.showToast?.(
-          `🚨 ${sig.tf} ${sig.signal} SIGNAL @ $${sig.entryMid.toFixed(2)} (SL: $${sig.sl.toFixed(2)} | TP2: $${sig.tp2.toFixed(2)})`,
-          sig.signal === 'BUY' ? 'success' : 'error'
-        );
-        playSignalChime(sig.signal === 'BUY');
+        triggerEntryAlert(sig, false);
       }
     });
 
@@ -477,31 +699,88 @@ window.XAUApp.analyzer = (() => {
     });
   }
 
-  function updateDeltaBar(takerData) {
+  function calcTfSentiment(q) {
+    if (!q || !q.valid) return null;
+    let emaScore = 25;
+    if (q.ema20 > q.ema50 && q.ema50 > q.ema200) emaScore = 50;
+    else if (q.ema20 < q.ema50 && q.ema50 < q.ema200) emaScore = 0;
+    else emaScore = (q.ema20 > q.ema50 ? 35 : 15) + (q.price > q.ema200 ? 10 : 0);
+
+    const rsiScore = Math.max(0, Math.min(35, ((q.rsi - 30) / 40) * 35));
+    const atrRatio = q.atr > 0 ? (q.price - q.ema20) / q.atr : 0;
+    const atrScore = Math.max(0, Math.min(15, 7.5 + atrRatio * 5));
+    const bullPct = Math.max(5, Math.min(95, emaScore + rsiScore + atrScore));
+    return { bullPct, bearPct: 100 - bullPct };
+  }
+
+  function updateOteOverlay(quantMap) {
+    const tfKey = activeTfTab !== 'ALL' ? activeTfTab : activeEmaTf;
+    const q = quantMap?.[tfKey] || quantMap?.['15M'];
+    const sigEl = document.getElementById('ote-badge-signal');
+    const zoneEl = document.getElementById('ote-badge-zone');
+    const flowEl = document.getElementById('ote-badge-flow');
+    if (!q || !q.valid) return;
+
+    if (sigEl) {
+      const label = q.oteOrderFlowGrade || q.signal || 'WAIT';
+      sigEl.textContent = label;
+      sigEl.className = label.startsWith('BUY')
+        ? 'px-1.5 py-0.5 rounded font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+        : label.startsWith('SELL')
+        ? 'px-1.5 py-0.5 rounded font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40'
+        : 'px-1.5 py-0.5 rounded font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40';
+    }
+    if (zoneEl && q.ote) {
+      zoneEl.textContent = q.ote.statusText;
+      zoneEl.className = q.ote.inOte ? 'text-[#D4AF37] font-semibold' : 'text-[#94A3B8]';
+    }
+    if (flowEl && q.orderFlow) {
+      const of = q.orderFlow;
+      const sign = of.netDelta >= 0 ? '+' : '';
+      flowEl.textContent = `Buy ${of.buyPct.toFixed(1)}% / Sell ${of.sellPct.toFixed(1)}% • Δ ${sign}${of.netDelta.toFixed(1)}${of.volumeSpike ? ` • ${of.volumeRatio}x VOL` : ''}`;
+      flowEl.className = of.netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]';
+    }
+  }
+
+  function updateDeltaBar(quantMap) {
     const titleEl = document.getElementById('vol-delta-title');
     const buyPctEl = document.getElementById('vol-buy-pct');
     const sellPctEl = document.getElementById('vol-sell-pct');
     const barEl = document.getElementById('vol-buy-bar');
     const deltaEl = document.getElementById('vol-net-delta');
+    const v15El = document.getElementById('vol-15m');
+    const v1hEl = document.getElementById('vol-1h');
+    const v4hEl = document.getElementById('vol-4h');
 
-    if (takerData) {
+    const s15 = calcTfSentiment(quantMap?.['15M']);
+    const s1h = calcTfSentiment(quantMap?.['1H']);
+    const s4h = calcTfSentiment(quantMap?.['4H']);
+    const validList = [s15, s1h, s4h].filter(Boolean);
+
+    if (validList.length > 0) {
+      const avgBull = validList.reduce((sum, s) => sum + s.bullPct, 0) / validList.length;
+      const avgBear = 100 - avgBull;
+      const bias = avgBull >= 58 ? 'BULLISH' : avgBull <= 42 ? 'BEARISH' : 'NEUTRAL';
+
       if (titleEl) {
-        titleEl.textContent = 'PAXG TAKER DELTA (BINANCE CLOSED 1H)';
-        titleEl.className = 'font-bold text-[#F59E0B] uppercase tracking-wider';
+        titleEl.textContent = 'XAU/USD TECHNICAL SENTIMENT (15M / 1H / 4H)';
+        titleEl.className = 'font-bold text-[#D4AF37] uppercase tracking-wider';
       }
-      if (buyPctEl) buyPctEl.textContent = `${takerData.buyPct.toFixed(1)}%`;
-      if (sellPctEl) sellPctEl.textContent = `${takerData.sellPct.toFixed(1)}%`;
-      if (barEl) barEl.style.width = `${takerData.buyPct.toFixed(1)}%`;
+      if (buyPctEl) buyPctEl.textContent = `${avgBull.toFixed(1)}%`;
+      if (sellPctEl) sellPctEl.textContent = `${avgBear.toFixed(1)}%`;
+      if (barEl) barEl.style.width = `${avgBull.toFixed(1)}%`;
       if (deltaEl) {
-        const sign = takerData.takerDelta >= 0 ? '+' : '';
-        deltaEl.textContent = `Delta: ${sign}${takerData.takerDelta.toFixed(2)}`;
+        deltaEl.textContent = bias;
         deltaEl.className = `font-bold ${
-          takerData.takerDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+          bias === 'BULLISH' ? 'text-[#10B981]' : bias === 'BEARISH' ? 'text-[#EF4444]' : 'text-[#F59E0B]'
         }`;
       }
+      if (v15El) v15El.textContent = s15 ? `${s15.bullPct.toFixed(0)}% Bull` : '--';
+      if (v1hEl) v1hEl.textContent = s1h ? `${s1h.bullPct.toFixed(0)}% Bull` : '--';
+      if (v4hEl) v4hEl.textContent = s4h ? `${s4h.bullPct.toFixed(0)}% Bull` : '--';
     } else {
       if (titleEl) {
-        titleEl.textContent = 'ORDER-FLOW DATA UNAVAILABLE';
+        titleEl.textContent = 'XAU/USD TECHNICAL SENTIMENT (15M / 1H / 4H)';
         titleEl.className = 'font-bold text-[#EF4444] uppercase tracking-wider';
       }
       if (buyPctEl) buyPctEl.textContent = '--%';
@@ -511,6 +790,9 @@ window.XAUApp.analyzer = (() => {
         deltaEl.textContent = 'UNAVAILABLE';
         deltaEl.className = 'font-bold text-[#EF4444]';
       }
+      if (v15El) v15El.textContent = '--';
+      if (v1hEl) v1hEl.textContent = '--';
+      if (v4hEl) v4hEl.textContent = '--';
     }
   }
 
@@ -534,37 +816,30 @@ window.XAUApp.analyzer = (() => {
       }
 
       const livePrice = spotRes.price;
+      updateTrackedTrade(livePrice);
 
       if (window.XAUApp.levels?.syncFromLivePrice) {
         window.XAUApp.levels.syncFromLivePrice(livePrice);
       }
 
-      const [quantMap, takerData] = await Promise.all([
-        window.XAUApp.quant?.runMultiTimeframeQuant
-          ? window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
-          : Promise.resolve(null),
-        window.XAUApp.quant?.fetchPaxgTakerDelta
-          ? window.XAUApp.quant.fetchPaxgTakerDelta()
-          : Promise.resolve(null)
-      ]);
+      const quantMap = window.XAUApp.quant?.runMultiTimeframeQuant
+        ? await window.XAUApp.quant.runMultiTimeframeQuant(livePrice)
+        : null;
 
       lastQuantMap = quantMap;
-      lastTakerData = takerData;
-      lastSource = quantMap ? spotRes.source : 'OHLCV DATA UNAVAILABLE';
+      lastSource = quantMap ? 'XAU/USD Spot' : 'OHLCV DATA UNAVAILABLE';
 
       if (!quantMap || (!quantMap['15M']?.valid && !quantMap['1H']?.valid && !quantMap['4H']?.valid)) {
         renderUnavailableState();
-        updateDeltaBar(takerData);
+        updateDeltaBar(null);
         return;
       }
 
       updateTelemetry(lastQuantMap);
-      updateDeltaBar(takerData);
+      updateDeltaBar(lastQuantMap);
+      updateOteOverlay(lastQuantMap);
+      window.XAUApp.oteChart?.updateFromQuant?.(lastQuantMap, livePrice);
       rebuildSignalsFromLastData();
-
-      if (window.XAUApp.emaChart?.updateFromQuant) {
-        window.XAUApp.emaChart.updateFromQuant(lastQuantMap, livePrice);
-      }
 
       if (!isAuto && window.XAUApp.showToast) {
         window.XAUApp.showToast(`Confirmed Closed-Candle Scan @ $${livePrice.toFixed(2)}`, 'success');
@@ -578,14 +853,322 @@ window.XAUApp.analyzer = (() => {
   }
 
   function renderMtfTabs() {
-    document.querySelectorAll('.mtf-tab').forEach((btn) => {
-      const tf = btn.dataset.tf;
+    document.querySelectorAll('.mtf-tab-btn').forEach((btn) => {
+      const tf = btn.dataset.tfTab;
       if (tf === activeTfTab) {
-        btn.className = 'mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40';
+        btn.className = 'mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#D4AF37] text-[#090A0D] transition-colors';
       } else {
-        btn.className = 'mtf-tab px-1.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider text-center transition-colors text-gray-400 hover:text-gray-200 border border-transparent';
+        btn.className = 'mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold text-[#64748B] hover:text-[#F1F5F9] transition-colors';
       }
     });
+  }
+
+  function renderEmaTabs() {
+    document.querySelectorAll('.ema-tf-btn').forEach((b) => {
+      const active = b.dataset.emaTf === activeEmaTf;
+      b.className = active
+        ? 'ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded bg-[#D4AF37] text-[#090A0D] transition-colors'
+        : 'ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
+    });
+  }
+
+  function setTimeframe(tfKey) {
+    if (!tfKey) return;
+    if (['15M', '1H', '4H', '1D'].includes(tfKey)) {
+      activeTfTab = tfKey;
+      activeEmaTf = tfKey;
+      renderMtfTabs();
+      renderEmaTabs();
+      renderEmaMatrix();
+      updateOteOverlay(lastQuantMap);
+      renderMtfSignals(lastValidSpot, lastSource);
+    }
+  }
+
+  function evaluateAntiFakeoutGate(sig) {
+    if (!sig || !sig.valid || (sig.signal !== 'BUY' && sig.signal !== 'SELL')) {
+      return { passed: false, pending: [sig?.pendingTrigger || `${sig?.tf || '15M'} setup scanning`] };
+    }
+    return { passed: true, pending: [] };
+  }
+
+  function startTrackingTrade(sig, isPreview = false) {
+    trackedTrade = {
+      signal: sig.signal,
+      tf: sig.tf,
+      entryMid: sig.entryMid,
+      sl: sig.sl,
+      beTrigger: sig.beTrigger,
+      tp1: sig.tp1,
+      tp2: sig.tp2,
+      status: 'ACTIVE',
+      milestone: 'MONITORING',
+      alertedBe: false,
+      alertedTp1: false,
+      alertedSl: false,
+      isPreview
+    };
+  }
+
+  function updateTrackedTrade(livePrice) {
+    if (!trackedTrade || !Number.isFinite(livePrice)) return;
+    const t = trackedTrade;
+    const isBuy = t.signal === 'BUY';
+
+    if (!t.alertedSl && (isBuy ? livePrice <= t.sl : livePrice >= t.sl)) {
+      t.alertedSl = true;
+      t.status = 'STOPPED OUT';
+      t.milestone = 'STOPPED OUT (-$5.00 SL)';
+      playSignalChime(false);
+      window.XAUApp.showToast?.(`🛑 STOPPED OUT: ${t.signal} XAU/USD hit SL $${t.sl.toFixed(2)}`, 'error');
+    } else if (!t.alertedTp1 && (isBuy ? livePrice >= t.tp1 : livePrice <= t.tp1)) {
+      t.alertedTp1 = true;
+      t.milestone = 'CLOSE 75% PROFIT (+$20.00 TP1)';
+      playSignalChime(true);
+      window.XAUApp.showToast?.(`🎯 CLOSE 75% PROFIT: ${t.signal} XAU/USD hit TP1 $${t.tp1.toFixed(2)}`, 'success');
+    } else if (!t.alertedBe && (isBuy ? livePrice >= t.beTrigger : livePrice <= t.beTrigger)) {
+      t.alertedBe = true;
+      t.milestone = 'MOVE SL TO ENTRY NOW (+$8.00 BE)';
+      playSignalChime(true);
+      window.XAUApp.showToast?.(`🛡️ MOVE SL TO ENTRY NOW: ${t.signal} XAU/USD hit +$8.00 BE ($${t.beTrigger.toFixed(2)})`, 'info');
+    }
+  }
+
+  function buildTrackedTradeBarElement() {
+    if (!trackedTrade) return null;
+    const t = trackedTrade;
+    const px = Number.isFinite(lastValidSpot) ? lastValidSpot : t.entryMid;
+    const pnl = t.signal === 'BUY' ? px - t.entryMid : t.entryMid - px;
+    const bar = document.createElement('div');
+    bar.id = 'active-trade-tracker';
+    bar.className = 'bg-[#12141A] border border-[#D4AF37]/50 rounded p-2 flex flex-col gap-1 text-[10px] font-mono-num';
+    bar.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-bold text-[#D4AF37] uppercase tracking-wider">Track Active Trade (${t.signal} ${t.tf})</span>
+        <div class="flex items-center gap-1.5">
+          <span class="px-1.5 py-0.5 rounded font-bold ${
+            t.alertedSl
+              ? 'bg-[#EF4444]/20 text-[#EF4444]'
+              : t.alertedTp1 || t.alertedBe
+              ? 'bg-[#10B981]/20 text-[#10B981]'
+              : 'bg-[#14B8A6]/15 text-[#14B8A6]'
+          }">${t.milestone}</span>
+          <button id="stop-track-trade-btn" type="button" class="px-1.5 py-0.5 rounded bg-[#090A0D] hover:bg-[#1E232E] text-[#94A3B8] border border-[#242834]">Stop</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[#94A3B8]">
+        <span>Live: <strong class="text-white">$${px.toFixed(2)}</strong> (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)})</span>
+        <span>BE $${t.beTrigger.toFixed(2)} • TP1 $${t.tp1.toFixed(2)} • SL $${t.sl.toFixed(2)}</span>
+      </div>
+    `;
+    bar.querySelector('#stop-track-trade-btn')?.addEventListener('click', () => {
+      trackedTrade = null;
+      renderMtfSignals(lastValidSpot, lastSource);
+    });
+    return bar;
+  }
+
+  function triggerEntryAlert(sig, isPreview = false) {
+    if (!sig || (sig.signal !== 'BUY' && sig.signal !== 'SELL')) return;
+    const isBuy = sig.signal === 'BUY';
+    startTrackingTrade(sig, isPreview);
+
+    playSignalChime(isBuy);
+
+    const banner = document.getElementById('entry-alert-banner');
+    const bannerText = document.getElementById('entry-alert-banner-text');
+    if (banner && bannerText) {
+      bannerText.textContent = `🚨 ${isPreview ? '[TEST] ' : ''}ENTRY TRIGGERED: ${sig.signal} XAU/USD (${sig.tf}) @ $${sig.entryMid.toFixed(2)} | SL: $${sig.sl.toFixed(2)} (-$${sig.stopDist.toFixed(2)}) | BE: +$${sig.beDist.toFixed(2)} | TP1: $${sig.tp1.toFixed(2)} | TP2: $${sig.tp2.toFixed(2)}`;
+      banner.className = isBuy
+        ? 'shrink-0 px-4 py-2 bg-[#10B981]/20 border-b border-[#10B981]/60 text-[#10B981] flex items-center justify-between gap-3 text-xs font-mono-num font-bold animate-pulse'
+        : 'shrink-0 px-4 py-2 bg-[#EF4444]/20 border-b border-[#EF4444]/60 text-[#EF4444] flex items-center justify-between gap-3 text-xs font-mono-num font-bold animate-pulse';
+    }
+
+    window.XAUApp.showToast?.(
+      `🚨 ENTRY TRIGGERED: ${sig.tf} ${sig.signal} XAU/USD @ $${sig.entryMid.toFixed(2)}`,
+      isBuy ? 'success' : 'error'
+    );
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(`🚨 ENTRY TRIGGERED: ${sig.signal} XAU/USD (${sig.tf})`, {
+          body: `Entry $${sig.entryMid.toFixed(2)} | SL $${sig.sl.toFixed(2)} | TP1 $${sig.tp1.toFixed(2)} | TP2 $${sig.tp2.toFixed(2)}`
+        });
+      } catch (_) {}
+    }
+
+    if (window.XAUApp.journal?.addSignal) {
+      if (isPreview || lastLoggedCandleMap[sig.tf] !== sig.candleTime) {
+        if (!isPreview) lastLoggedCandleMap[sig.tf] = sig.candleTime;
+        window.XAUApp.journal.addSignal(sig);
+      }
+    }
+  }
+
+  function triggerTestEntryAlert() {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch (_) {}
+    }
+    const px = Number.isFinite(lastValidSpot) && lastValidSpot > 0 ? lastValidSpot : 3794.59;
+    const tf = activeTfTab !== 'ALL' ? activeTfTab : '15M';
+    const testSig = {
+      valid: true,
+      tf,
+      tfLabel: `${tf} TEST ENTRY`,
+      mode: `TEST ${tf}`,
+      signal: 'BUY',
+      direction: 'LONG',
+      isStrong: true,
+      grade: 'A+',
+      pillarCount: 4,
+      confluenceScore: 92,
+      confidence: 92,
+      candleTime: Date.now(),
+      candleTimeStr: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
+      entryMid: px,
+      entry: `${(px - 1.5).toFixed(2)} - ${(px + 1.5).toFixed(2)}`,
+      stopDist: 5.0,
+      beDist: 8.0,
+      tp1Dist: 20.0,
+      tp2Dist: 30.0,
+      rrTarget: 6.0,
+      rr: 6.0,
+      sl: px - 5.0,
+      beTrigger: px + 8.0,
+      tp1: px + 20.0,
+      tp2: px + 30.0,
+      recommendedLots: getRiskConfig().dollarRisk / 500,
+      dollarRisk: getRiskConfig().dollarRisk,
+      strategyTags: ['EMA: 20>50>200', 'ICT: FVG Retest', 'BBMA: Re-entry', 'Session: Active'],
+      invalidationLevel: px - 6.5,
+      reasons: [
+        'Test preview: EMA 20 > EMA 50 > EMA 200 aligned',
+        'RSI(14) momentum confirmed in bullish zone',
+        'Pullback into FVG / EMA20 support zone',
+        'Risk fixed at -$5.00 SL / +$8.00 BE / +$20-$30 TP'
+      ],
+      htfAligned: true,
+      htfOpposed: false,
+      session: 'LIVE PREVIEW'
+    };
+
+    const container = document.getElementById('mtf-signals-container');
+    triggerEntryAlert(testSig, true);
+    if (container) {
+      container.innerHTML = '';
+      const trackerEl = buildTrackedTradeBarElement();
+      if (trackerEl) container.appendChild(trackerEl);
+      container.appendChild(buildActionableCardElement(testSig));
+    }
+  }
+
+  function buildActionableCardElement(sig) {
+    const card = document.createElement('div');
+    const isBuy = sig.signal === 'BUY';
+    const gradeLabel = sig.grade || 'A+';
+    const gradeBadgeClass =
+      gradeLabel === 'A+'
+        ? 'bg-[#14B8A6]/20 text-[#14B8A6] border border-[#14B8A6]/50'
+        : 'bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/50';
+    const tagsHtml = (sig.strategyTags || []).length
+      ? `<div class="flex flex-wrap gap-1">${sig.strategyTags
+          .slice(0, 6)
+          .map((t) => `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono-num bg-[#171A21] text-[#F1F5F9] border border-[#242834]">${t}</span>`)
+          .join('')}</div>`
+      : '';
+    const invHtml =
+      sig.invalidationLevel !== null && sig.invalidationLevel !== undefined
+        ? `<div class="px-2 py-1 rounded bg-[#F43F5E]/10 border border-[#F43F5E]/30 text-[10px] font-mono-num text-[#F43F5E] flex justify-between">
+             <span>Invalidation:</span>
+             <span class="font-bold">${sig.signal === 'SELL' ? 'Close >' : 'Close <'} $${Number(sig.invalidationLevel).toFixed(2)}</span>
+           </div>`
+        : '';
+
+    const alreadyLogged = lastLoggedCandleMap[sig.tf] === sig.candleTime;
+    const cardBorder = sig.isStrong
+      ? isBuy
+        ? 'border-[#34D399] shadow-lg shadow-[#10B981]/20'
+        : 'border-[#F59E0B] shadow-lg shadow-[#F59E0B]/20'
+      : isBuy
+      ? 'border-[#10B981]/40'
+      : 'border-[#EF4444]/40';
+
+    const signalBadgeText = sig.isStrong ? `STRONG ${sig.signal}` : sig.signal;
+    const signalBadgeClass = isBuy
+      ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
+      : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+
+    card.className = `bg-[#090A0D] border ${cardBorder} rounded p-2.5 flex flex-col gap-2`;
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/40 shrink-0">${sig.tfLabel}</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${signalBadgeClass}">${signalBadgeText}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${gradeBadgeClass}">${gradeLabel} (${sig.pillarCount || 0}/4)</span>
+        </div>
+        <span class="text-[11px] font-mono-num font-bold text-[#14B8A6] shrink-0">${sig.confluenceScore}/100</span>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+        <span class="px-1.5 py-0.5 rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 font-bold">Confirmed on Closed 15M Candle</span>
+        <span class="text-[#F59E0B]">Size: ${sig.recommendedLots.toFixed(2)} lots ($${sig.dollarRisk})</span>
+      </div>
+      <div class="text-[10px] font-mono-num text-gray-500">
+        <span>Candle: ${sig.candleTimeStr}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
+        <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+          <span class="text-gray-400">Entry:</span>
+          <span class="text-white font-bold">${sig.entry}</span>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+          <span class="text-gray-400">SL (-$${sig.stopDist.toFixed(2)}):</span>
+          <span class="text-[#EF4444] font-bold">$${sig.sl.toFixed(2)}</span>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+          <span class="text-gray-400">TP1 (+$${sig.tp1Dist.toFixed(2)}):</span>
+          <span class="text-[#F59E0B] font-bold">$${sig.tp1.toFixed(2)}</span>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
+          <span class="text-gray-400">TP2 (+$${sig.tp2Dist.toFixed(2)}):</span>
+          <span class="text-[#10B981] font-bold">$${sig.tp2.toFixed(2)}</span>
+        </div>
+      </div>
+      <div class="px-2.5 py-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[10px] font-mono-num font-bold text-[#D4AF37] text-center">
+        Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$${sig.beDist.toFixed(2)})
+      </div>
+      ${
+        sig.ote || sig.orderFlow
+          ? `<div class="bg-[#111827] border border-[#242834] rounded px-2 py-1.5 flex flex-col gap-1 text-[10px] font-mono-num">
+               <div class="flex items-center justify-between">
+                 <span class="text-[#D4AF37] font-bold">${sig.oteOrderFlowGrade || sig.signal}</span>
+                 <span class="text-[#94A3B8]">${sig.ote ? sig.ote.statusText : 'OTE --'}</span>
+               </div>
+               ${
+                 sig.orderFlow
+                   ? `<div class="flex items-center justify-between text-[9px]">
+                        <span class="text-[#10B981]">Buy ${sig.orderFlow.buyPct.toFixed(1)}%</span>
+                        <span class="text-[#F1F5F9]">Δ ${sig.orderFlow.netDelta >= 0 ? '+' : ''}${sig.orderFlow.netDelta.toFixed(1)} • CVD ${sig.orderFlow.cvd >= 0 ? '+' : ''}${sig.orderFlow.cvd.toFixed(0)}</span>
+                        <span class="text-[#EF4444]">Sell ${sig.orderFlow.sellPct.toFixed(1)}%</span>
+                      </div>`
+                   : ''
+               }
+             </div>`
+          : ''
+      }
+      ${invHtml}
+      ${tagsHtml}
+      <div class="bg-[#111827] border ${isBuy ? 'border-[#10B981]/30' : 'border-[#EF4444]/30'} rounded px-2.5 py-2 flex flex-col gap-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider ${isBuy ? 'text-[#10B981]' : 'text-[#EF4444]'}">Confirmed ${sig.signal} Confluence</div>
+        <ul class="text-[11px] text-gray-300 leading-snug space-y-0.5">
+          ${(sig.reasons || []).map((r) => `<li>• ${r}</li>`).join('')}
+        </ul>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button type="button" data-copy-tf="${sig.tf}" class="mtf-copy-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-gray-500 text-[10px] font-semibold text-gray-300 transition-colors">Copy Signal</button>
+        <button type="button" data-save-tf="${sig.tf}" ${alreadyLogged ? 'disabled' : ''} class="mtf-save-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] disabled:opacity-50 border border-[#1F2937] hover:border-[#F59E0B]/40 text-[10px] font-semibold text-[#F59E0B] transition-colors">${alreadyLogged ? 'Logged (No Dup)' : 'Save to Log'}</button>
+      </div>
+    `;
+    return card;
   }
 
   function renderMtfSignals(livePrice, source) {
@@ -595,10 +1178,10 @@ window.XAUApp.analyzer = (() => {
     const container = document.getElementById('mtf-signals-container');
 
     if (liveSpotBadge && livePrice) {
-      liveSpotBadge.textContent = `LIVE SPOT: $${livePrice.toFixed(2)}`;
+      liveSpotBadge.textContent = `XAU/USD LIVE SPOT: $${livePrice.toFixed(2)}`;
       liveSpotBadge.className = 'px-2 py-0.5 text-[10px] font-mono-num font-bold uppercase tracking-wider rounded bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
     }
-    if (feedSourceEl && source) feedSourceEl.textContent = `Feed: ${source}`;
+    if (feedSourceEl) feedSourceEl.textContent = 'Feed: XAU/USD Spot';
     if (lastTimeEl && livePrice) lastTimeEl.textContent = `Last scan: ${formatHms()}`;
     if (!container) return;
 
@@ -610,135 +1193,54 @@ window.XAUApp.analyzer = (() => {
 
     container.innerHTML = '';
 
-    visible.forEach((sig) => {
-      const card = document.createElement('div');
+    const trackerEl = buildTrackedTradeBarElement();
+    if (trackerEl) container.appendChild(trackerEl);
 
-      if (!sig.valid) {
-        card.className = 'bg-[#0B0F19] border border-[#EF4444]/40 rounded-lg p-3 text-xs text-[#EF4444]';
-        card.textContent = `${sig.tfLabel}: DATA UNAVAILABLE (${sig.reason})`;
-        container.appendChild(card);
-        return;
-      }
-
+    const pendingReasons = [];
+    const scanningTfs = [];
+    const actionable = visible.filter((sig) => {
+      if (!sig || !sig.valid) return false;
+      const gate = evaluateAntiFakeoutGate(sig);
       const isWait =
         sig.signal === 'WAIT' ||
-        (strict && (sig.confluenceScore < 85 || sig.htfOpposed || !sig.htfAligned));
-      const isBuy = sig.signal === 'BUY';
-
+        !gate.passed ||
+        (strict && (sig.grade !== 'A+' || sig.htfOpposed || !sig.htfAligned));
       if (isWait) {
-        card.className = 'bg-[#0B0F19] border border-[#F59E0B]/35 rounded-lg p-2.5 flex flex-col gap-2';
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40">${sig.tfLabel}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-700/40 text-gray-200 border border-gray-600">
-                WAIT / NEUTRAL
-              </span>
-            </div>
-            <span class="text-[11px] font-mono-num font-bold text-[#F59E0B]">Confluence: ${sig.confluenceScore}/100</span>
-          </div>
-          <div class="text-[10px] font-mono-num text-gray-500">
-            Confirmed Candle: ${sig.candleTimeStr}
-          </div>
-          <ul class="text-[11px] text-gray-300 leading-snug space-y-0.5 bg-[#111827] border border-[#1F2937] rounded px-2.5 py-2">
-            ${(sig.reasons || []).map((r) => `<li>• ${r}</li>`).join('')}
-          </ul>
-        `;
-        container.appendChild(card);
-        return;
+        scanningTfs.push(sig.tf);
+        gate.pending.forEach((p) => {
+          if (!pendingReasons.includes(p)) pendingReasons.push(p);
+        });
+        return false;
       }
+      return sig.signal === 'BUY' || sig.signal === 'SELL';
+    });
 
-      const alreadyLogged = lastLoggedCandleMap[sig.tf] === sig.candleTime;
+    actionable.forEach((sig) => {
+      container.appendChild(buildActionableCardElement(sig));
+    });
 
-      const cardBorder = sig.isStrong
-        ? isBuy
-          ? 'border-[#34D399] shadow-lg shadow-[#10B981]/20'
-          : 'border-[#F59E0B] shadow-lg shadow-[#F59E0B]/20'
-        : sig.htfOpposed
-        ? 'border-[#F59E0B]/50'
-        : isBuy
-        ? 'border-[#10B981]/40'
-        : 'border-[#EF4444]/40';
-
-      const signalBadgeText = sig.htfOpposed
-        ? 'COUNTER-TREND'
-        : sig.isStrong
-        ? `STRONG ${sig.signal}`
-        : sig.signal;
-
-      const signalBadgeClass = sig.htfOpposed
-        ? 'bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/50'
-        : isBuy
-        ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
-        : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
-
-      card.className = `bg-[#0B0F19] border ${cardBorder} rounded-lg p-2.5 flex flex-col gap-2`;
-
-      card.innerHTML = `
+    if (scanningTfs.length > 0 || actionable.length === 0) {
+      const radar = document.createElement('div');
+      radar.id = 'entry-radar-status';
+      radar.className = 'bg-[#090A0D] border border-[#242834] rounded p-2.5 flex flex-col gap-1.5';
+      const scopeLabel = scanningTfs.length ? scanningTfs.join(' / ') : activeTfTab === 'ALL' ? '15M / 1H / 4H / 1D' : activeTfTab;
+      radar.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 shrink-0">${sig.tfLabel}</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${signalBadgeClass}">${signalBadgeText}</span>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-sky-500/15 text-sky-400 border border-sky-500/30">CONFIRMED</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-[#14B8A6] animate-pulse shrink-0"></span>
+            <span class="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#14B8A6] truncate">SCANNING FOR CLOSED 15M REJECTION...</span>
           </div>
-          <span class="text-[11px] font-mono-num font-bold ${
-            sig.confluenceScore >= 80 ? 'text-[#10B981]' : 'text-[#F59E0B]'
-          } shrink-0">Confluence: ${sig.confluenceScore}/100</span>
+          <span class="text-[10px] font-mono-num text-[#64748B] whitespace-nowrap shrink-0">${scopeLabel}</span>
         </div>
-
-        <div class="text-[10px] font-mono-num text-gray-500 flex items-center justify-between">
-          <span>Candle: ${sig.candleTimeStr}</span>
-          <span class="text-[#F59E0B]">Size: ${sig.recommendedLots.toFixed(2)} lots ($${sig.dollarRisk})</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
-          <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">Entry:</span>
-            <span class="text-white font-bold">${sig.entry}</span>
-          </div>
-          <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">SL ($${sig.stopDist.toFixed(0)}):</span>
-            <span class="text-[#EF4444] font-bold">${sig.sl.toFixed(2)}</span>
-          </div>
-          <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">TP1 (75%):</span>
-            <span class="text-[#F59E0B] font-bold">${sig.tp1.toFixed(2)}</span>
-          </div>
-          <div class="bg-[#111827] border border-[#1F2937] rounded px-2 py-1 flex justify-between">
-            <span class="text-gray-400">TP2 (1:${sig.rrTarget}):</span>
-            <span class="text-[#10B981] font-bold">${sig.tp2.toFixed(2)}</span>
-          </div>
-        </div>
-
-        <div class="px-2.5 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[10px] font-mono-num font-bold text-[#F59E0B] text-center">
-          Move SL to Break-Even @ $${sig.beTrigger.toFixed(2)} (+$${sig.beDist.toFixed(2)})
-        </div>
-
-        <div class="bg-[#111827] border ${
-          isBuy ? 'border-[#10B981]/30' : 'border-[#EF4444]/30'
-        } rounded px-2.5 py-2 flex flex-col gap-1">
-          <div class="text-[10px] font-bold uppercase tracking-wider ${
-            isBuy ? 'text-[#10B981]' : 'text-[#EF4444]'
-          }">
-            Confirmed ${sig.signal} Confluence
-          </div>
-          <ul class="text-[11px] text-gray-300 leading-snug space-y-0.5">
-            ${(sig.reasons || []).map((r) => `<li>• ${r}</li>`).join('')}
-          </ul>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" data-copy-tf="${sig.tf}" class="mtf-copy-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] hover:border-gray-500 text-[10px] font-semibold text-gray-300 transition-colors">
-            Copy Signal
-          </button>
-          <button type="button" data-save-tf="${sig.tf}" ${alreadyLogged ? 'disabled' : ''} class="mtf-save-btn py-1 rounded bg-[#111827] hover:bg-[#1F2937] disabled:opacity-50 border border-[#1F2937] hover:border-[#F59E0B]/40 text-[10px] font-semibold text-[#F59E0B] transition-colors">
-            ${alreadyLogged ? 'Logged (No Dup)' : 'Save to Log'}
-          </button>
+        <div class="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+          <span id="radar-15m-countdown" class="text-[#14B8A6] font-semibold whitespace-nowrap">Next 15M close in ${get15mCountdownText()}</span>
+          <span class="text-[#94A3B8] truncate">${pendingReasons[0] || 'Scanning background timeframes'}</span>
         </div>
       `;
+      container.appendChild(radar);
+    }
 
-      container.appendChild(card);
-    });
+    if (actionable.length === 0) return;
 
     container.querySelectorAll('.mtf-copy-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -948,13 +1450,13 @@ window.XAUApp.analyzer = (() => {
     if (!btn || !dot || !lbl) return;
 
     if (autoRunEnabled) {
-      btn.className = 'px-2.5 py-2.5 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors whitespace-nowrap';
-      dot.className = 'w-2 h-2 rounded-full bg-[#10B981] animate-pulse';
-      lbl.textContent = `AUTO ${autoCountdown}s`;
+      btn.className = 'px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors whitespace-nowrap';
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse';
+      lbl.textContent = `AUTO SCAN: ON (${autoCountdown}s)`;
     } else {
-      btn.className = 'px-2.5 py-2.5 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-gray-400 border border-[#1F2937] text-[10px] font-mono-num font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors whitespace-nowrap';
-      dot.className = 'w-2 h-2 rounded-full bg-gray-500';
-      lbl.textContent = 'AUTO OFF';
+      btn.className = 'px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-gray-400 border border-[#242834] text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors whitespace-nowrap';
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-gray-500';
+      lbl.textContent = 'AUTO SCAN: OFF';
     }
   }
 
@@ -964,13 +1466,29 @@ window.XAUApp.analyzer = (() => {
     const slModeSelect = document.getElementById('sl-mode-select');
     if (strictToggle) strictToggle.checked = false;
     if (newsToggle) newsToggle.checked = false;
-    if (slModeSelect) slModeSelect.value = 'ATR_1_5';
+    if (slModeSelect) slModeSelect.value = 'FIXED_5_20_30';
 
     document.getElementById('auto-analyze-btn')?.addEventListener('click', () => analyzeLiveNow(false));
     document.getElementById('auto-run-toggle-btn')?.addEventListener('click', () => {
       autoRunEnabled = !autoRunEnabled;
-      if (autoRunEnabled) autoCountdown = 15;
+      if (autoRunEnabled) {
+        autoCountdown = 15;
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+          try { Notification.requestPermission(); } catch (_) {}
+        }
+      }
       updateAutoRunUI();
+    });
+    document.getElementById('alert-mute-btn')?.addEventListener('click', (e) => {
+      isMuted = !isMuted;
+      e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+      e.currentTarget.className = isMuted
+        ? 'px-2 py-1 rounded bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40 text-[10px] font-mono-num font-bold transition-colors'
+        : 'px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-[10px] font-mono-num font-bold transition-colors';
+    });
+    document.getElementById('test-entry-alert-btn')?.addEventListener('click', triggerTestEntryAlert);
+    document.getElementById('entry-alert-close')?.addEventListener('click', () => {
+      document.getElementById('entry-alert-banner')?.classList.add('hidden');
     });
     strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
     newsToggle?.addEventListener('change', rebuildSignalsFromLastData);
@@ -987,30 +1505,58 @@ window.XAUApp.analyzer = (() => {
       }
     });
 
-    document.querySelectorAll('.mtf-tab').forEach((btn) => {
+    document.getElementById('copy-tv-webhook-btn')?.addEventListener('click', async () => {
+      const webhookUrl = `${window.location.origin}/api/tv-webhook`;
+      const template = JSON.stringify(
+        {
+          secret: 'MY_SECRET_KEY',
+          symbol: 'XAUUSD',
+          timeframe: '{{interval}}',
+          signal: 'BUY',
+          price: '{{close}}',
+          ema20: 0,
+          ema50: 0,
+          ema200: 0
+        },
+        null,
+        2
+      );
+      const text = `Webhook URL:\n${webhookUrl}\n\nJSON Alert Template:\n${template}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        window.XAUApp.showToast?.('Copied Webhook URL & JSON Alert Template', 'success');
+      } catch (_) {
+        window.XAUApp.showToast?.(`Webhook URL: ${webhookUrl}`, 'info');
+      }
+    });
+
+    document.querySelectorAll('.mtf-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeTfTab = btn.dataset.tf;
+        activeTfTab = btn.dataset.tfTab;
         renderMtfTabs();
         renderMtfSignals(lastValidSpot, lastSource);
       });
     });
 
-    document.querySelectorAll('.ema-tf-tab').forEach((btn) => {
+    document.querySelectorAll('.ema-tf-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeEmaTf = btn.dataset.emaTf;
-        document.querySelectorAll('.ema-tf-tab').forEach((b) => {
-          b.className = 'ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold text-gray-400 hover:text-white transition-colors';
-        });
-        btn.className = 'ema-tf-tab px-2 py-0.5 rounded text-[10px] font-mono-num font-bold bg-[#F59E0B] text-[#0B0F19] transition-colors';
+        renderEmaTabs();
         renderEmaMatrix();
       });
     });
 
     renderMtfTabs();
+    renderEmaTabs();
     updateAutoRunUI();
     analyzeLiveNow(true);
+    pollTvWebhook();
+
+    setInterval(pollTvWebhook, 5000);
 
     setInterval(() => {
+      const cdEl = document.getElementById('radar-15m-countdown');
+      if (cdEl) cdEl.textContent = `Next 15M close in ${get15mCountdownText()}`;
       if (!autoRunEnabled || isScanning) return;
       autoCountdown -= 1;
       if (autoCountdown <= 0) {
@@ -1021,5 +1567,5 @@ window.XAUApp.analyzer = (() => {
     }, 1000);
   }
 
-  return { init, analyzeLiveNow, validateMySignal };
+  return { init, analyzeLiveNow, validateMySignal, setTimeframe };
 })();

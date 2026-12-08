@@ -25,11 +25,9 @@ window.XAUApp.showToast = (message, type = 'info') => {
 };
 
 window.XAUApp.chart = (() => {
-  let currentInterval = '60';
-  let currentMode = 'ema'; // 'ema' | 'tv'
-  let tvRendered = false;
+  let currentInterval = '15';
 
-  function renderTvChart(interval = '60') {
+  function renderTvChart(interval = '15') {
     currentInterval = interval;
     const container = document.getElementById('tv_chart_container');
     if (!container) return;
@@ -53,14 +51,15 @@ window.XAUApp.chart = (() => {
       theme: 'dark',
       style: '1',
       locale: 'en',
-      backgroundColor: '#090A0D',
-      gridColor: '#161922',
-      toolbar_bg: '#090A0D',
+      backgroundColor: '#0B0F19',
+      gridColor: 'rgba(255, 255, 255, 0.05)',
+      toolbar_bg: '#0B0F19',
       enable_publishing: false,
-      allow_symbol_change: true,
+      allow_symbol_change: false,
       hide_top_toolbar: true,
       hide_legend: true,
       hide_side_toolbar: false,
+      hide_volume: true,
       withdateranges: false,
       save_image: true,
       container_id: 'tv_chart_container',
@@ -69,55 +68,50 @@ window.XAUApp.chart = (() => {
         'header_widget',
         'timeframes_toolbar'
       ],
+      overrides: {
+        'paneProperties.background': '#0B0F19',
+        'paneProperties.backgroundType': 'solid',
+        'paneProperties.vertGridProperties.color': '#161a20',
+        'paneProperties.horzGridProperties.color': '#161a20',
+        'scalesProperties.textColor': '#848e9c'
+      },
       studies: [
         { id: 'MAExp@tv-basicstudies', inputs: { length: 20 } },
         { id: 'MAExp@tv-basicstudies', inputs: { length: 50 } },
-        { id: 'MAExp@tv-basicstudies', inputs: { length: 200 } }
+        'BB@tv-basicstudies'
       ],
       studies_overrides: {
-        'moving average exponential.plot.color': '#F59E0B',
+        'moving average exponential.plot.color': '#f59e0b',
         'moving average exponential.plot.linewidth': 2,
-        'moving average exponential#1.plot.color': '#38BDF8',
-        'moving average exponential#1.plot.linewidth': 2,
-        'moving average exponential#2.plot.color': '#A855F7',
-        'moving average exponential#2.plot.linewidth': 2
+        'moving average exponential#1.plot.color': '#38bdf8',
+        'moving average exponential#1.plot.linewidth': 2
       }
     });
-    tvRendered = true;
   }
 
-  function setMode(mode) {
-    currentMode = mode;
-    const emaWrap = document.getElementById('ema_chart_wrapper');
+  function setChartView(view) {
     const tvWrap = document.getElementById('tv_chart_container');
-
-    document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
-      const m = btn.dataset.chartMode;
-      if (m === mode) {
-        btn.className = 'chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors';
-      } else {
-        btn.className = 'chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
-      }
+    const oteWrap = document.getElementById('ote_chart_container');
+    document.querySelectorAll('.chart-view-btn').forEach((btn) => {
+      const active = btn.dataset.chartView === view;
+      btn.className = active
+        ? 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors'
+        : 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
     });
-
-    if (mode === 'ema') {
-      emaWrap?.classList.remove('hidden');
+    if (view === 'ote') {
       tvWrap?.classList.add('hidden');
-      window.XAUApp.emaChart?.resize();
+      oteWrap?.classList.remove('hidden');
+      window.XAUApp.oteChart?.resize();
     } else {
-      emaWrap?.classList.add('hidden');
+      oteWrap?.classList.add('hidden');
       tvWrap?.classList.remove('hidden');
-      if (!tvRendered) renderTvChart(currentInterval);
     }
   }
 
   function init() {
-    const modeSwitcher = document.getElementById('chart-mode-switcher');
-    if (modeSwitcher) {
-      modeSwitcher.querySelectorAll('.chart-mode-btn').forEach((btn) => {
-        btn.addEventListener('click', () => setMode(btn.dataset.chartMode));
-      });
-    }
+    document.querySelectorAll('.chart-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setChartView(btn.dataset.chartView));
+    });
 
     const switcher = document.getElementById('interval-switcher');
     if (switcher) {
@@ -129,15 +123,16 @@ window.XAUApp.chart = (() => {
             b.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
           });
           btn.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors';
-          window.XAUApp.emaChart?.setIntervalAndRender(interval);
-          if (currentMode === 'tv') {
-            renderTvChart(interval);
-          }
+          renderTvChart(interval);
+          const tfMap = { '15': '15M', '60': '1H', '240': '4H', D: '1D' };
+          const tfKey = tfMap[interval] || '1H';
+          window.XAUApp.analyzer?.setTimeframe?.(tfKey);
+          window.XAUApp.oteChart?.setTimeframe?.(tfKey);
         });
       });
     }
 
-    setMode('ema');
+    renderTvChart(currentInterval);
   }
 
   function initDrawerAndRail() {
@@ -187,5 +182,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.XAUApp.playbook.init();
   window.XAUApp.analyzer.init();
   window.XAUApp.journal.init();
+  window.XAUApp.orderbook?.init();
   window.XAUApp.chart.init();
 });

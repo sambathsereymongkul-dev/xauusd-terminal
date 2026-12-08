@@ -26,26 +26,22 @@
         </svg>
         <span class="text-xs font-bold tracking-wider text-[#F1F5F9]">XAU/USD</span>
         <span id="live-spot-badge" class="px-2 py-0.5 text-[11px] font-mono-num font-bold rounded bg-[#090A0D] text-[#D4AF37] border border-[#242834]">
-          SPOT --
+          XAU/USD LIVE SPOT: --
         </span>
       </div>
 
       <!-- Segmented Timeframe Pill Switcher -->
       <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="interval-switcher">
-        <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">15M</button>
-        <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">1H</button>
+        <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">15M</button>
+        <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
         <button data-interval="240" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
         <button data-interval="D" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
       </div>
 
-      <!-- Chart Mode Switcher -->
-      <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-mode-switcher">
-        <button data-chart-mode="ema" class="chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">
-          EMA
-        </button>
-        <button data-chart-mode="tv" class="chart-mode-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">
-          TV
-        </button>
+      <!-- Chart View Switcher (TV vs OTE + Order Flow) -->
+      <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-view-switcher">
+        <button data-chart-view="tv" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
+        <button data-chart-view="ote" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
       </div>
     </div>
 
@@ -68,16 +64,24 @@
       </span>
     </div>
 
-    <!-- Right: Strict A+ Toggle Pill + AUTO-SCAN + Solid Gold CTA -->
+    <!-- Right: Strict A+ Toggle Pill + Mute + AUTO SCAN + Test Alert + Run -->
     <div class="flex items-center gap-1.5">
       <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-[#090A0D] border border-[#242834] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
         <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#D4AF37] cursor-pointer rounded" />
         <span class="text-[11px] font-semibold text-[#D4AF37]">Strict A+</span>
       </label>
 
-      <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#14B8A6] border border-[#242834] text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
-        <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#14B8A6] animate-pulse"></span>
-        <span id="auto-run-label">AUTO-SCAN</span>
+      <button id="alert-mute-btn" type="button" class="px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-[10px] font-mono-num font-bold transition-colors" title="Mute / Unmute Entry Alert Chime">
+        🔊
+      </button>
+
+      <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
+        <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
+        <span id="auto-run-label">AUTO SCAN: ON (15s)</span>
+      </button>
+
+      <button id="test-entry-alert-btn" type="button" class="px-2 py-1 rounded bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 text-[#14B8A6] border border-[#14B8A6]/40 text-[10px] font-mono-num font-bold uppercase transition-colors" title="Preview live entry alert sound, banner, card & log">
+        Test Entry Alert
       </button>
 
       <button id="auto-analyze-btn" type="button" class="px-3 py-1 rounded bg-[#D4AF37] hover:bg-[#C5A028] disabled:opacity-60 disabled:cursor-wait text-[#090A0D] text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
@@ -85,6 +89,12 @@
       </button>
     </div>
   </header>
+
+  <!-- Real-Time Entry Triggered Banner -->
+  <div id="entry-alert-banner" class="hidden shrink-0 px-4 py-2 bg-[#10B981]/20 border-b border-[#10B981]/60 text-[#10B981] flex items-center justify-between gap-3 text-xs font-mono-num font-bold">
+    <span id="entry-alert-banner-text">🚨 ENTRY TRIGGERED: BUY XAU/USD</span>
+    <button id="entry-alert-close" type="button" class="px-1.5 py-0.5 rounded bg-[#090A0D]/60 hover:bg-[#090A0D] text-white text-[10px]">✕</button>
+  </div>
 
   <!-- ========================================================= -->
   <!-- ASYMMETRIC 3-ZONE WORKSPACE                               -->
@@ -108,6 +118,9 @@
       <button type="button" data-rail-target="log" title="Signal History Journal" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#171A21] transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
       </button>
+      <button type="button" data-rail-target="orderbook" title="XAU/USD Order Book (DOM)" class="rail-btn w-8 h-8 rounded flex items-center justify-center text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#171A21] transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" /></svg>
+      </button>
     </aside>
 
     <!-- MAIN CONTENT WRAPPER -->
@@ -115,29 +128,26 @@
       <div class="flex-1 flex flex-col lg:flex-row border-b border-[#242834] min-w-0 min-h-0">
 
         <!-- ZONE 2: CENTER CHART STAGE (70% width) -->
-        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 flex-1 min-h-[380px] lg:min-h-0 h-full bg-[#090A0D] relative flex flex-col overflow-hidden">
-          <!-- Glassmorphic Top-Left Ribbon (shared across EMA & TV modes) -->
-          <div id="ema-chart-legend" class="absolute top-3 left-14 z-30 pointer-events-none flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num backdrop-blur-md bg-[#12141A]/85 px-3 py-1.5 rounded border border-[#242834]">
-            <span class="text-[#D4AF37] font-bold tracking-wide">XAU/USD</span>
-            <span class="text-[#F59E0B]">EMA20 <strong id="leg-ema20" class="text-[#F1F5F9]">--</strong></span>
-            <span class="text-[#38BDF8]">EMA50 <strong id="leg-ema50" class="text-[#F1F5F9]">--</strong></span>
-            <span class="text-[#A855F7]">EMA200 <strong id="leg-ema200" class="text-[#F1F5F9]">--</strong></span>
-            <span id="leg-ema-signal" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40">WAIT (0/100)</span>
-          </div>
-
-          <div id="ema_chart_wrapper" class="relative flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]">
-            <div id="ema_chart_container" class="w-full h-full"></div>
+        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 flex-1 min-h-[380px] lg:min-h-0 h-full bg-[#000000] relative flex flex-col overflow-hidden">
+          <!-- Floating OTE + Order Flow Status Overlay -->
+          <div id="ote-status-overlay" style="transform: translateZ(0);" class="absolute top-3 left-14 z-40 pointer-events-none flex flex-wrap items-center gap-2 text-[10px] font-mono-num bg-[#090A0D]/90 px-2.5 py-1 rounded border border-[#242834]">
+            <span id="ote-badge-signal" class="px-1.5 py-0.5 rounded font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40">WAIT</span>
+            <span id="ote-badge-zone" class="text-[#94A3B8]">Waiting for OTE Pullback</span>
+            <span id="ote-badge-flow" class="text-[#14B8A6]">Buy --% / Sell --% • Δ --</span>
           </div>
 
           <!-- TradingView Advanced Chart Widget -->
-          <div id="tv_chart_container" class="hidden relative z-0 flex-1 min-h-0 h-full w-full overflow-hidden bg-[#090A0D]"></div>
+          <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
+
+          <!-- OTE Zone + Order Flow Lightweight Charts Canvas -->
+          <div id="ote_chart_container" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
         <aside class="w-full lg:w-[30%] min-w-0 bg-[#12141A] border-t lg:border-t-0 lg:border-l border-[#242834] p-3 flex flex-col gap-2.5 lg:h-full lg:overflow-y-auto">
           <!-- Feed Status -->
           <div class="flex items-center justify-between text-[10px] font-mono-num text-[#64748B] border-b border-[#242834] pb-1.5">
-            <span id="live-feed-source" class="truncate max-w-[200px]">Feed: Ready</span>
+            <span id="live-feed-source" class="truncate max-w-[200px]">Feed: XAU/USD Spot</span>
             <span id="last-analyzed-time">Last: --:--:--</span>
           </div>
 
@@ -161,10 +171,10 @@
             </div>
           </div>
 
-          <!-- Order Flow Sentiment Meter -->
+          <!-- XAU/USD Technical Sentiment Meter -->
           <div id="volume-pressure-box" class="bg-[#090A0D] border border-[#242834] rounded p-2 flex flex-col gap-1.5">
             <div class="flex items-center justify-between text-[10px] font-mono-num">
-              <span id="vol-delta-title" class="font-bold text-[#D4AF37] uppercase tracking-wider">ORDER FLOW SENTIMENT</span>
+              <span id="vol-delta-title" class="font-bold text-[#D4AF37] uppercase tracking-wider">XAU/USD TECHNICAL SENTIMENT (15M / 1H / 4H)</span>
               <span id="vol-net-delta" class="font-bold text-[#F1F5F9]">--</span>
             </div>
             <div class="flex items-center justify-between text-[10px] font-mono-num">
@@ -195,7 +205,8 @@
               <div>
                 <label for="sl-mode-select" class="block text-[9px] text-[#64748B] uppercase tracking-wider mb-0.5">SL Mode</label>
                 <select id="sl-mode-select" autocomplete="off" class="terminal-input w-full px-1.5 py-1 rounded text-[10px] font-bold text-[#14B8A6]">
-                  <option value="ATR_1_5" selected>1.5x ATR (2.5R)</option>
+                  <option value="FIXED_5_20_30" selected>$5 SL / +$8 BE / $20-$30 TP</option>
+                  <option value="ATR_1_5">1.5x ATR (2.5R)</option>
                   <option value="SAFE_10_12">Fixed $10–$12 (Exp)</option>
                 </select>
               </div>
@@ -218,6 +229,18 @@
             </div>
           </div>
 
+          <!-- TradingView Webhook Signal Card -->
+          <div id="tv-webhook-card" class="bg-[#090A0D] border border-[#242834] rounded p-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]">TV Webhook (Pine v6)</span>
+              <span id="tv-webhook-badge" class="px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#171A21] text-[#64748B] border border-[#242834]">LISTENING /api/tv-webhook</span>
+            </div>
+            <div id="tv-webhook-detail" class="text-[10px] font-mono-num text-[#64748B]">Waiting for TradingView alert POST...</div>
+            <button id="copy-tv-webhook-btn" type="button" class="w-full py-1 px-2 rounded text-[10px] font-mono-num font-semibold bg-[#12141A] hover:bg-[#1E232E] text-[#38BDF8] border border-[#38BDF8]/30 transition-colors">
+              Copy Webhook URL &amp; JSON Alert Template
+            </button>
+          </div>
+
           <!-- Active Trade Setup Card (Gold Top Border) -->
           <div class="bg-[#090A0D] border border-[#242834] border-t-2 border-t-[#D4AF37] rounded p-2 flex flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
@@ -227,6 +250,7 @@
                 <button data-tf-tab="15M" class="mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold text-[#64748B] hover:text-[#F1F5F9] transition-colors">15M</button>
                 <button data-tf-tab="1H" class="mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
                 <button data-tf-tab="4H" class="mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
+                <button data-tf-tab="1D" class="mtf-tab-btn px-1.5 py-0.5 rounded text-[9px] font-bold text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
               </div>
             </div>
             <div id="mtf-signals-container" class="flex flex-col gap-2">
@@ -287,6 +311,9 @@
             <button type="button" data-drawer-tab="playbook" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">
               System Rules
             </button>
+            <button type="button" data-drawer-tab="orderbook" class="drawer-tab-btn px-2.5 py-1 rounded text-xs font-semibold text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">
+              Order Book
+            </button>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -339,6 +366,7 @@
               <button data-ema-tf="15M" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">15M</button>
               <button data-ema-tf="1H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded bg-[#D4AF37] text-[#090A0D] transition-colors">1H</button>
               <button data-ema-tf="4H" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
+              <button data-ema-tf="1D" class="ema-tf-btn px-2 py-0.5 text-[10px] font-mono-num font-bold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
             </div>
           </div>
           <div id="ema-matrix-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -372,6 +400,60 @@
             <!-- Populated by js/playbook.js -->
           </div>
         </div>
+
+        <!-- Tab 5: XAU/USD Order Book (FXSSI Dual-Histogram & Volume Profile) -->
+        <div id="drawer-panel-orderbook" class="drawer-panel hidden p-2.5 bg-[#000000] max-h-[290px] overflow-y-auto flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#242834] pb-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">XAU/USD Order Book</span>
+              <span id="ob-status" class="px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#171A21] text-gray-400 border border-[#242834]">CONNECTING...</span>
+              <span id="ob-mid-price" class="text-[11px] font-mono-num text-[#F1F5F9] font-semibold">SPOT -- • SPREAD --</span>
+              <span id="ob-vol-summary" class="text-[10px] font-mono-num text-[#64748B] hidden sm:inline">±$25 Window</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-0.5 bg-[#0b0e11] p-0.5 rounded border border-[#242834]">
+                <button type="button" data-ob-mode="all" class="ob-mode-btn px-2 py-0.5 rounded text-[10px] font-bold bg-[#D4AF37] text-[#000000] transition-colors">All Volume</button>
+                <button type="button" data-ob-mode="delta" class="ob-mode-btn px-2 py-0.5 rounded text-[10px] font-semibold text-gray-400 hover:text-white transition-colors">Net Delta</button>
+              </div>
+              <a href="https://fxssi.com/tools/dom-snapshots?source=source1&pair=XAUUSD" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-[#171A21] hover:bg-[#242834] border border-[#242834] text-[10px] font-semibold text-[#D4AF37] transition-colors">
+                Open FXSSI DOM ↗
+              </a>
+            </div>
+          </div>
+
+          <!-- 3-Column Dual-Histogram Price Ladder -->
+          <div class="bg-[#0b0e11] border border-[#242834] rounded overflow-hidden">
+            <div class="grid grid-cols-[1fr_92px_1fr] text-[9px] font-mono-num uppercase tracking-wider text-[#64748B] bg-[#12141A] border-b border-[#242834] py-1 px-1">
+              <div class="text-right pr-2">Pending Orders (Sell / Buy Limits)</div>
+              <div class="text-center border-x border-[#242834] text-[#D4AF37]">Price</div>
+              <div class="text-left pl-2">Open Positions / Cum. Depth</div>
+            </div>
+            <div id="ob-ladder-body" class="max-h-[165px] overflow-y-auto"></div>
+          </div>
+
+          <!-- Two Pinned Bottom Volume Ratio & Sentiment Bars -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div class="bg-[#0b0e11] border border-[#242834] rounded px-2.5 py-1.5 flex flex-col gap-1">
+              <div class="flex justify-between text-[10px] font-mono-num">
+                <span id="ob-ratio-buy-pct" class="text-[#0ecb81] font-bold">BUY ORDERS 50.0%</span>
+                <span id="ob-ratio-sell-pct" class="text-[#f6465d] font-bold">SELL ORDERS 50.0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-[#f6465d]/90 rounded-full overflow-hidden flex">
+                <div id="ob-ratio-buy-bar" class="h-full bg-[#0ecb81] transition-all duration-200" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <div class="bg-[#0b0e11] border border-[#242834] rounded px-2.5 py-1.5 flex flex-col gap-1">
+              <div class="flex justify-between text-[10px] font-mono-num">
+                <span id="ob-pos-buy-pct" class="text-[#0ecb81] font-bold">LONGS / BIDS 50.0%</span>
+                <span id="ob-pos-sell-pct" class="text-[#f6465d] font-bold">SHORTS / ASKS 50.0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-[#f6465d]/90 rounded-full overflow-hidden flex">
+                <div id="ob-pos-buy-bar" class="h-full bg-[#0ecb81] transition-all duration-200" style="width: 50%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -387,10 +469,11 @@
   <script src="js/session.js?v=6"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
-  <script src="js/quant.js?v=8"></script>
-  <script src="js/emaChart.js?v=13"></script>
-  <script src="js/analyzer.js?v=10"></script>
+  <script src="js/quant.js?v=24"></script>
+  <script src="js/oteChart.js?v=2"></script>
+  <script src="js/analyzer.js?v=27"></script>
   <script src="js/journal.js?v=7"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/orderbook.js?v=5"></script>
+  <script src="js/app.js?v=28"></script>
 </body>
 </html>

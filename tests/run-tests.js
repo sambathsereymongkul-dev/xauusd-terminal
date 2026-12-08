@@ -174,4 +174,35 @@ test('evaluateClosedCandles sets signalStrength STRONG, STANDARD, or NONE', () =
   }
 });
 
+// 9. 4-Pillar Multi-Strategy Confluence Engine test
+test('evaluateClosedCandles returns 4-pillar breakdown, grade, strategyTags, and invalidationLevel', () => {
+  const closes = Array.from({ length: 240 }, (_, i) => 3400 + i * 0.45 + Math.sin(i / 3) * 4.5);
+  const candles = makeCandles(closes);
+  const last = candles[candles.length - 1];
+  const prev = candles[candles.length - 2];
+  // Construct a clear Bullish Engulfing + volume spike on the last closed candle
+  prev.open = prev.close + 1.5;
+  prev.high = prev.open + 0.5;
+  prev.low = prev.close - 0.5;
+  last.open = prev.close - 0.4;
+  last.close = prev.open + 1.2;
+  last.low = last.open - 0.5;
+  last.high = last.close + 0.5;
+  last.volume = 5000;
+  last.buyVolume = 4000;
+  last.sellVolume = 1000;
+
+  const res = quant.evaluateClosedCandles(candles, '1h');
+  assert.strictEqual(res.valid, true);
+  assert.ok(res.pillars && res.pillars.ict && res.pillars.bbma && res.pillars.orderFlow && res.pillars.priceAction);
+  assert.ok(['A+', 'B', 'No Trade'].includes(res.grade));
+  assert.ok(Array.isArray(res.strategyTags));
+  assert.strictEqual(res.pillars.priceAction.pattern, 'BULLISH_ENGULFING');
+  assert.ok(Number.isFinite(res.invalidationLevel));
+
+  // Verify LWMA(5) calculation
+  const lwma = quant.calcLWMASeries([10, 20, 30, 40, 50], 5);
+  assert.strictEqual(lwma[4], (10 * 1 + 20 * 2 + 30 * 3 + 40 * 4 + 50 * 5) / 15);
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED.`);
