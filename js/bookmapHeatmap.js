@@ -5,6 +5,8 @@ window.XAUApp.bookmapHeatmap = (() => {
   const SNAPSHOT_MS = 250;
   const CALIBRATION_MS = 5000;
   const OANDA_OB_MS = 15000;
+  const DRIFT_WINDOW_MS = 10000;
+  const DRIFT_THRESHOLD = 1.5;
   const BUCKET_STEP = 0.5;
   const HALF_RANGE = 15.0;
   const REST_DEPTH_URL = 'https://api.binance.com/api/v3/depth?symbol=PAXGUSDT&limit=1000';
@@ -29,6 +31,9 @@ window.XAUApp.bookmapHeatmap = (() => {
   let basisOffset = 0;
   let basisCalibrated = false;
   let oandaBuckets = [];
+  const basisHistory = [];
+  let highBasisDrift = false;
+  let confluenceState = { status: 'WAIT', price: null };
 
   let width = 800;
   let height = 520;
@@ -108,6 +113,101 @@ window.XAUApp.bookmapHeatmap = (() => {
     }
   }
 
+  function updateDriftWarning() {
+    const warnEl = document.getElementById('bookmap-drift-warning');
+    if (!warnEl) return;
+    if (highBasisDrift) {
+      warnEl.textContent = '⚠ HIGH SPREAD/BASIS DRIFT — DO NOT ENTER';
+      warnEl.classList.remove('hidden');
+    } else {
+      warnEl.classList.add('hidden');
+    }
+  }
+
+  function updateConfluencePill() {
+    const pill = document.getElementById('bookmap-confluence-pill');
+    if (!pill) return;
+    if (confluenceState.status === 'BULL' && Number.isFinite(confluenceState.price)) {
+      pill.textContent = `✅ BULLISH ABSORPTION @ OTE ($${confluenceState.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+      pill.className = 'absolute top-10 md:top-2.5 left-3 md:left-auto md:right-[144px] z-20 px-2.5 py-1 rounded text-[10px] font-mono-num font-bold bg-[#0ecb81]/20 text-[#0ecb81] border border-[#0ecb81]/60 pointer-events-none';
+      return;
+    }
+    if (confluenceState.status === 'BEAR' && Number.isFinite(confluenceState.price)) {
+      pill.textContent = `✅ BEARISH ABSORPTION @ OTE ($${confluenceState.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+      pill.className = 'absolute top-10 md:top-2.5 left-3 md:left-auto md:right-[144px] z-20 px-2.5 py-1 rounded text-[10px] font-mono-num font-bold bg-[#f23645]/20 text-[#f23645] border border-[#f23645]/60 pointer-events-none';
+      return;
+    }
+    pill.textContent = '⏳ WAITING FOR WALL + OTE CONFLUENCE';
+    pill.className = 'absolute top-10 md:top-2.5 left-3 md:left-auto md:right-[144px] z-20 px-2.5 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#94A3B8] border border-[#242834] pointer-events-none';
+  }
+
+  function evaluateConfluence(calMid) {
+    if (!streamSynced || !Number.isFinite(calMid)) {
+      confluenceState = { status: 'WAIT', price: null };
+      updateConfluencePill();
+      return;
+    }
+
+    const rawOte = window.XAUApp?.analyzer?.getActiveOteZone?.();
+    if (!rawOte || !Number.isFinite(rawOte.low) || !Number.isFinite(rawOte.high)) {
+      confluenceState = { status: 'WAIT', price: null };
+      updateConfluencePill();
+      return;
+    }
+
+    const adj = rawOte.needsBasisOffset ? basisOffset : 0;
+    const oteLow = rawOte.low + adj;
+    const oteHigh = rawOte.high + adj;
+    const inOteZone = calMid >= oteLow && calMid <= oteHigh;
+    if (!inOteZone) {
+      confluenceState = { status: 'WAIT', price: null };
+      updateConfluencePill();
+      return;
+    }
+
+    // Top-95th-percentile resting liquidity wall collision within ±$1.50
+    const allQtys = [];
+    for (let i = 0; i < latestBidBuckets.length; i++) allQtys.push(latestBidBuckets[i][1]);
+    for (let i = 0; i < latestAskBuckets.length; i++) allQtys.push(latestAskBuckets[i][1]);
+    allQtys.sort((a, b) => a - b);
+    const p95 = allQtys.length > 0 ? allQtys[Math.floor(allQtys.length * 0.95)] : Infinity;
+
+    const sideBuckets = rawOte.direction === 'BULL' ? latestBidBuckets : latestAskBuckets;
+    let wallBucket = null;
+    for (let i = 0; i < sideBuckets.length; i++) {
+      const [bp, bq] = sideBuckets[i];
+      if (Math.abs(bp - calMid) <= 1.5 && bq >= p95) {
+        if (!wallBucket || bq > wallBucket[1]) wallBucket = [bp, bq];
+      }
+    }
+    if (!wallBucket) {
+      confluenceState = { status: 'WAIT', price: null };
+      updateConfluencePill();
+      return;
+    }
+
+    // Aggressor pie-bubble flip (> 60% in trade direction across recent 1s window)
+    const recent = columns.slice(-4);
+    let buySum = 0;
+    let sellSum = 0;
+    for (let i = 0; i < recent.length; i++) {
+      buySum += recent[i].buyVol;
+      sellSum += recent[i].sellVol;
+    }
+    const tot = buySum + sellSum;
+    const buyRatio = tot > 0 ? buySum / tot : 0;
+    const sellRatio = tot > 0 ? sellSum / tot : 0;
+
+    if (rawOte.direction === 'BULL' && buyRatio > 0.6) {
+      confluenceState = { status: 'BULL', price: wallBucket[0] };
+    } else if (rawOte.direction === 'BEAR' && sellRatio > 0.6) {
+      confluenceState = { status: 'BEAR', price: wallBucket[0] };
+    } else {
+      confluenceState = { status: 'WAIT', price: null };
+    }
+    updateConfluencePill();
+  }
+
   function recomputeBasisOffset() {
     if (
       Number.isFinite(xauSpotPrice) &&
@@ -117,6 +217,20 @@ window.XAUApp.bookmapHeatmap = (() => {
     ) {
       basisOffset = xauSpotPrice - latestRawMid;
       basisCalibrated = true;
+
+      const now = Date.now();
+      basisHistory.push({ ts: now, offset: basisOffset });
+      while (basisHistory.length > 1 && now - basisHistory[0].ts > DRIFT_WINDOW_MS) {
+        basisHistory.shift();
+      }
+      let minOff = basisOffset;
+      let maxOff = basisOffset;
+      for (let i = 0; i < basisHistory.length; i++) {
+        if (basisHistory[i].offset < minOff) minOff = basisHistory[i].offset;
+        if (basisHistory[i].offset > maxOff) maxOff = basisHistory[i].offset;
+      }
+      highBasisDrift = maxOff - minOff > DRIFT_THRESHOLD;
+      updateDriftWarning();
       updateStatusPill();
     }
   }
@@ -321,6 +435,7 @@ window.XAUApp.bookmapHeatmap = (() => {
     pendingSellVol = 0;
     pendingTradePrice = null;
     updateStatusPill();
+    evaluateConfluence(calMid);
   }
 
   async function syncRestSnapshot() {

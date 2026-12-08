@@ -1710,5 +1710,19 @@ window.XAUApp.analyzer = (() => {
     }, 1000);
   }
 
-  return { init, analyzeLiveNow, validateMySignal, setTimeframe, getLiveSpotPrice: () => lastValidSpot };
+  function getActiveOteZone() {
+    const q = lastQuantMap?.[activeTfTab] || lastQuantMap?.['15M'];
+    if (!q?.ote) return null;
+    const isPaxgSource = q.dataSource === 'LIVE CLIENT ENGINE';
+    const adj = isPaxgSource && Number.isFinite(spotBasisOffset) ? spotBasisOffset : 0;
+    return {
+      direction: q.ote.direction,
+      low: Math.min(q.ote.fib618, q.ote.fib786) + adj,
+      high: Math.max(q.ote.fib618, q.ote.fib786) + adj,
+      fib705: q.ote.fib705 + adj,
+      needsBasisOffset: isPaxgSource && !Number.isFinite(spotBasisOffset)
+    };
+  }
+
+  return { init, analyzeLiveNow, validateMySignal, setTimeframe, getLiveSpotPrice: () => lastValidSpot, getActiveOteZone };
 })();

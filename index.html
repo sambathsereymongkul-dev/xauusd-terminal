@@ -199,6 +199,12 @@
             <div id="bookmap-status-pill" class="absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#F59E0B] border border-[#F59E0B]/40 pointer-events-none">
               ● SYNCING REST + @depth@100ms...
             </div>
+            <div id="bookmap-drift-warning" class="hidden absolute top-[72px] md:top-10 left-3 z-30 px-2.5 py-1 rounded text-[10px] font-mono-num font-bold bg-[#f23645]/95 text-white border border-[#ff8a93] shadow-lg pointer-events-none">
+              ⚠ HIGH SPREAD/BASIS DRIFT — DO NOT ENTER
+            </div>
+            <div id="bookmap-confluence-pill" class="absolute top-10 md:top-2.5 left-3 md:left-auto md:right-[144px] z-20 px-2.5 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#94A3B8] border border-[#242834] pointer-events-none">
+              ⏳ WAITING FOR WALL + OTE CONFLUENCE
+            </div>
             <canvas id="bookmap-heatmap-canvas" class="block w-full h-full"></canvas>
           </div>
         </section>
@@ -525,10 +531,10 @@
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=30"></script>
-  <script src="js/analyzer.js?v=38"></script>
+  <script src="js/analyzer.js?v=39"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=8"></script>
-  <script src="js/bookmapHeatmap.js?v=3"></script>
+  <script src="js/bookmapHeatmap.js?v=4"></script>
   <script src="js/app.js?v=36"></script>
 </body>
 </html>
