@@ -154,19 +154,51 @@ window.XAUApp.oteChart = (() => {
   const TF_API_MAP = { '15M': '15m', '1H': '1h', '4H': '4h', '1D': '1d' };
   let activeFetchToken = 0;
 
+  function setDiagnostic(msg) {
+    const el = document.getElementById('ote-chart-diagnostic');
+    if (!el) return;
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+    } else {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+  }
+
   async function fetchFallbackTimeframe(tfKey) {
     const quant = window.XAUApp.quant;
     const apiTf = TF_API_MAP[tfKey];
-    if (!quant?.fetchKlines || !quant?.validateAndSplitCandles || !quant?.evaluateClosedCandles || !apiTf) return;
+    if (!quant?.fetchKlines || !quant?.validateAndSplitCandles || !apiTf) return;
     const myToken = ++activeFetchToken;
     const res = await quant.fetchKlines(apiTf, 500);
-    if (myToken !== activeFetchToken || !res.ok || !res.candles?.length) return;
+    if (myToken !== activeFetchToken) return;
+    if (!res.ok || !res.candles?.length) {
+      setDiagnostic(res.error || `XAU/USD feed unavailable for ${tfKey}`);
+      return;
+    }
     const split = quant.validateAndSplitCandles(res.candles, apiTf);
-    if (!split.valid) return;
-    const evaluation = quant.evaluateClosedCandles(split.closed, apiTf);
+    const candles = split.closed.length >= 10 ? split.closed : res.candles;
+    let evaluation = quant.evaluateClosedCandles ? quant.evaluateClosedCandles(candles, apiTf) : { valid: false };
+    if (!evaluation.valid) {
+      // Still compute OTE Zone + Order Flow on shorter keyless spot windows (< 205 bars)
+      const structure = quant.detectMarketStructure ? quant.detectMarketStructure(candles) : null;
+      const ote = quant.computeOteZone ? quant.computeOteZone(candles, structure) : null;
+      const of = quant.computeOrderFlowVolume ? quant.computeOrderFlowVolume(candles, ote, null) : null;
+      evaluation = {
+        valid: true,
+        signal: 'WAIT',
+        ote,
+        orderFlow: of,
+        oteOrderFlowGrade: 'WAIT',
+        oteAligned: false,
+        candles
+      };
+    }
     cachedQuantMap = cachedQuantMap || {};
     cachedQuantMap[tfKey] = evaluation;
     if (Number.isFinite(res.spotPrice)) cachedSpot = res.spotPrice;
+    setDiagnostic(null);
     if (currentTf === tfKey) render();
   }
 
@@ -177,6 +209,7 @@ window.XAUApp.oteChart = (() => {
       fetchFallbackTimeframe(currentTf);
       return;
     }
+    setDiagnostic(null);
 
     const candleData = q.candles.map((c) => ({
       time: Math.floor(c.time / 1000),
@@ -204,6 +237,20 @@ window.XAUApp.oteChart = (() => {
     }
     if (liveSpotLine && lastBar) {
       liveSpotLine.applyOptions({ price: lastBar.close });
+    }
+    if (q.ote) {
+      const zoneEl = document.getElementById('ote-badge-zone');
+      if (zoneEl && (zoneEl.textContent === 'Waiting for OTE Pullback' || zoneEl.textContent === '--')) {
+        zoneEl.textContent = q.ote.statusText;
+      }
+    }
+    if (q.orderFlow) {
+      const flowEl = document.getElementById('ote-badge-flow');
+      if (flowEl && flowEl.textContent.includes('--')) {
+        const of = q.orderFlow;
+        const sign = of.netDelta >= 0 ? '+' : '';
+        flowEl.textContent = `Buy ${of.buyPct.toFixed(1)}% / Sell ${of.sellPct.toFixed(1)}% • Δ ${sign}${of.netDelta.toFixed(1)}`;
+      }
     }
 
     const overlayKey = `${seriesKey}:${q.signal}:${q.ote?.fib705 || ''}:${q.oteAligned}`;

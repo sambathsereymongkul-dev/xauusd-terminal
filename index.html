@@ -195,7 +195,9 @@
           <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
 
           <!-- OTE Zone + Order Flow Lightweight Charts Canvas -->
-          <div id="ote_chart_container" style="will-change: transform; touch-action: pan-x pan-y pinch-zoom;" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
+          <div id="ote_chart_container" style="will-change: transform; touch-action: pan-x pan-y pinch-zoom;" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]">
+            <div id="ote-chart-diagnostic" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 text-center text-xs font-mono-num text-[#F59E0B] bg-[#000000]/85 pointer-events-none"></div>
+          </div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
@@ -540,9 +542,9 @@
   <script src="js/session.js?v=7"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
-  <script src="js/quant.js?v=26"></script>
-  <script src="js/oteChart.js?v=6"></script>
-  <script src="js/analyzer.js?v=31"></script>
+  <script src="js/quant.js?v=27"></script>
+  <script src="js/oteChart.js?v=7"></script>
+  <script src="js/analyzer.js?v=32"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=7"></script>
   <script src="js/app.js?v=30"></script>

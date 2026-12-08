@@ -149,6 +149,25 @@ window.XAUApp.analyzer = (() => {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch('https://xaus.com/api/v1/spot', {
+        signal: controller.signal,
+        cache: 'no-store'
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        const price = parseFloat(data?.spot_usd_oz ?? data?.xau?.price);
+        if (Number.isFinite(price) && price > 500) {
+          lastValidSpot = price;
+          lastValidSpotTime = Date.now();
+          return { ok: true, price, stale: false, source: 'XAU/USD Spot (xaus.com)' };
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
       const res = await fetch('https://api.gold-api.com/price/XAU', {
         signal: controller.signal,
         cache: 'no-store'
