@@ -54,7 +54,17 @@ window.XAUApp.analyzer = (() => {
           : 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
       }
       if (detailEl) {
-        detailEl.textContent = `EMA20 $${Number(alert.ema20).toFixed(2)} • EMA50 $${Number(alert.ema50).toFixed(2)} • EMA200 $${Number(alert.ema200).toFixed(2)} • ${alert.receivedAt}`;
+        if (Number.isFinite(Number(alert.ote705)) || Number.isFinite(Number(alert.delta))) {
+          const parts = [];
+          if (Number.isFinite(Number(alert.ote705))) parts.push(`OTE70.5% $${Number(alert.ote705).toFixed(2)}`);
+          if (Number.isFinite(Number(alert.sl))) parts.push(`SL $${Number(alert.sl).toFixed(2)}`);
+          if (Number.isFinite(Number(alert.tp1))) parts.push(`TP1 $${Number(alert.tp1).toFixed(2)}`);
+          if (Number.isFinite(Number(alert.buyPct))) parts.push(`Buy ${Number(alert.buyPct).toFixed(1)}%`);
+          if (Number.isFinite(Number(alert.delta))) parts.push(`Δ ${Number(alert.delta) >= 0 ? '+' : ''}${Number(alert.delta).toFixed(1)}`);
+          detailEl.textContent = `${parts.join(' • ')} • ${alert.receivedAt}`;
+        } else {
+          detailEl.textContent = `EMA20 $${Number(alert.ema20).toFixed(2)} • EMA50 $${Number(alert.ema50).toFixed(2)} • EMA200 $${Number(alert.ema200).toFixed(2)} • ${alert.receivedAt}`;
+        }
         detailEl.className = 'text-[10px] font-mono-num text-[#F1F5F9]';
       }
 
@@ -1528,14 +1538,18 @@ window.XAUApp.analyzer = (() => {
       const webhookUrl = `${window.location.origin}/api/tv-webhook`;
       const template = JSON.stringify(
         {
-          secret: 'MY_SECRET_KEY',
+          secret: 'MY_TV_SECRET',
           symbol: 'XAUUSD',
           timeframe: '{{interval}}',
           signal: 'BUY',
           price: '{{close}}',
-          ema20: 0,
-          ema50: 0,
-          ema200: 0
+          sl: 0,
+          tp1: 0,
+          tp2: 0,
+          ote705: 0,
+          buyPct: 0,
+          sellPct: 0,
+          delta: 0
         },
         null,
         2

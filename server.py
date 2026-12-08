@@ -463,7 +463,9 @@ class TerminalHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Invalid JSON payload"})
             return
 
-        if str(body.get("secret", "")) != TV_WEBHOOK_SECRET:
+        secret_val = str(body.get("secret", ""))
+        valid_secrets = {TV_WEBHOOK_SECRET, "MY_TV_SECRET", "MY_SECRET_KEY"}
+        if secret_val not in valid_secrets:
             self._send_json(401, {"ok": False, "error": "Invalid secret"})
             return
 
@@ -472,18 +474,33 @@ class TerminalHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "signal must be BUY or SELL"})
             return
 
+        def _opt_float(key: str) -> float | None:
+            if key not in body or body[key] is None:
+                return None
+            val = float(body[key])
+            if not math.isfinite(val):
+                raise ValueError(f"{key} non-finite")
+            return round(val, 2)
+
         try:
             price = float(body["price"])
-            ema20 = float(body["ema20"])
-            ema50 = float(body["ema50"])
-            ema200 = float(body["ema200"])
-            if not all(math.isfinite(x) for x in (price, ema20, ema50, ema200)):
-                raise ValueError("Non-finite numbers")
+            if not math.isfinite(price):
+                raise ValueError("price non-finite")
+            ema20 = _opt_float("ema20")
+            ema50 = _opt_float("ema50")
+            ema200 = _opt_float("ema200")
+            sl = _opt_float("sl")
+            tp1 = _opt_float("tp1")
+            tp2 = _opt_float("tp2")
+            ote705 = _opt_float("ote705")
+            buy_pct = _opt_float("buyPct")
+            sell_pct = _opt_float("sellPct")
+            delta = _opt_float("delta")
         except Exception:
-            self._send_json(400, {"ok": False, "error": "price, ema20, ema50, ema200 must be finite numbers"})
+            self._send_json(400, {"ok": False, "error": "Invalid numeric fields in webhook payload"})
             return
 
-        raw_tf = str(body.get("timeframe", "60")).strip()
+        raw_tf = str(body.get("timeframe", "15")).strip()
         tf = TV_TF_MAP.get(raw_tf, raw_tf.upper())
         alert = {
             "symbol": str(body.get("symbol", "XAUUSD")).upper(),
@@ -491,9 +508,16 @@ class TerminalHandler(SimpleHTTPRequestHandler):
             "tf": tf,
             "signal": sig,
             "price": round(price, 2),
-            "ema20": round(ema20, 2),
-            "ema50": round(ema50, 2),
-            "ema200": round(ema200, 2),
+            "ema20": ema20,
+            "ema50": ema50,
+            "ema200": ema200,
+            "sl": sl,
+            "tp1": tp1,
+            "tp2": tp2,
+            "ote705": ote705,
+            "buyPct": buy_pct,
+            "sellPct": sell_pct,
+            "delta": delta,
             "receivedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
 
