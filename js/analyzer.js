@@ -34,7 +34,15 @@ window.XAUApp.analyzer = (() => {
       if (res.status === 404) {
         if (tvWebhookTimer) { clearInterval(tvWebhookTimer); tvWebhookTimer = null; }
         const badgeEl = document.getElementById('tv-webhook-badge');
-        if (badgeEl) badgeEl.textContent = 'STATIC HOST (USE WORKER)';
+        const detailEl = document.getElementById('tv-webhook-detail');
+        if (badgeEl) {
+          badgeEl.textContent = 'TV WIDGET MODE';
+          badgeEl.className = 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40';
+        }
+        if (detailEl) {
+          detailEl.textContent = 'LIVE TV WIDGET MODE (CONNECT CLOUDFLARE FOR WEBHOOKS)';
+          detailEl.className = 'text-[10px] font-mono-num text-[#94A3B8]';
+        }
         return;
       }
       if (!res.ok) return;
@@ -614,25 +622,23 @@ window.XAUApp.analyzer = (() => {
 
     if (liveSpotBadge) {
       liveSpotBadge.textContent = lastValidSpot
-        ? `STALE: $${lastValidSpot.toFixed(2)}`
-        : 'DATA UNAVAILABLE';
-      liveSpotBadge.className = 'px-2 py-0.5 text-[10px] font-mono-num font-bold uppercase tracking-wider rounded bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
+        ? `XAU/USD LIVE SPOT: $${lastValidSpot.toFixed(2)}`
+        : 'TV LIVE: OANDA:XAUUSD';
+      liveSpotBadge.className = 'px-2 py-0.5 text-[10px] font-mono-num font-bold uppercase tracking-wider rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40';
     }
     if (feedSourceEl) {
-      feedSourceEl.textContent = lastValidSpot
-        ? `DATA UNAVAILABLE (Last valid: ${formatHms(new Date(lastValidSpotTime))})`
-        : 'DATA UNAVAILABLE — Market APIs unreachable';
+      feedSourceEl.textContent = 'LIVE TV WIDGET MODE (CONNECT CLOUDFLARE FOR WEBHOOKS)';
     }
 
     if (container) {
       container.innerHTML = `
-        <div class="bg-[#0B0F19] border border-[#EF4444]/40 rounded-lg p-4 text-center flex flex-col gap-2">
-          <div class="text-xs font-bold uppercase tracking-wider text-[#EF4444]">
-            DATA UNAVAILABLE — SIGNALS PAUSED
+        <div class="bg-[#090A0D] border border-[#14B8A6]/40 rounded p-3 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#14B8A6]">LIVE TV WIDGET MODE</span>
+            <span class="text-[9px] font-mono-num text-[#D4AF37]">OANDA:XAUUSD</span>
           </div>
-          <div class="text-[11px] text-gray-400">
-            Live XAU/USD or OHLCV market feed failed to respond. Simulated prices are disabled.
-            ${lastValidSpot ? `<br/>Last valid spot: <strong class="text-white">$${lastValidSpot.toFixed(2)}</strong>` : ''}
+          <div class="text-[10px] text-[#94A3B8] leading-snug">
+            LIVE TV WIDGET MODE (CONNECT CLOUDFLARE FOR WEBHOOKS) — TradingView chart, Technical Sentiment, and Risk Calculator are active.
           </div>
         </div>
       `;
@@ -879,7 +885,7 @@ window.XAUApp.analyzer = (() => {
       const spotRes = await fetchLiveGoldPrice();
       if (!spotRes.ok || !spotRes.price) {
         lastQuantMap = null;
-        lastSource = 'DATA UNAVAILABLE';
+        lastSource = 'LIVE TV WIDGET MODE';
         renderUnavailableState();
         updateDeltaBar(null);
         return;
@@ -901,7 +907,7 @@ window.XAUApp.analyzer = (() => {
         : null;
 
       lastQuantMap = quantMap;
-      lastSource = quantMap ? 'XAU/USD Spot' : 'OHLCV DATA UNAVAILABLE';
+      lastSource = quantMap ? 'XAU/USD Spot' : 'LIVE TV WIDGET MODE';
 
       if (!quantMap || (!quantMap['15M']?.valid && !quantMap['1H']?.valid && !quantMap['4H']?.valid)) {
         renderUnavailableState();

@@ -168,7 +168,7 @@
       <div class="flex-1 flex flex-col lg:flex-row border-b border-[#242834] min-w-0 min-h-0">
 
         <!-- ZONE 2: CENTER CHART STAGE (70% width) -->
-        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 h-[52dvh] min-h-[340px] lg:h-full lg:min-h-0 lg:flex-1 bg-[#000000] relative flex flex-col overflow-hidden">
+        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 h-[52dvh] min-h-[380px] lg:h-full lg:min-h-0 lg:flex-1 bg-[#000000] relative flex flex-col overflow-hidden">
           <!-- Floating OTE + Order Flow Status Overlay (docked above chart on mobile, floating on md+) -->
           <div id="ote-status-overlay" style="transform: translateZ(0);" class="static md:absolute md:top-3 md:left-14 z-40 pointer-events-none w-full md:w-auto grid grid-cols-2 md:flex md:flex-wrap items-center gap-1.5 md:gap-2 text-[10px] font-mono-num bg-[#090A0D]/95 px-2.5 py-1.5 md:py-1 border-b md:border border-[#242834] md:rounded shrink-0">
             <span id="ote-badge-signal" class="px-1.5 py-0.5 rounded font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40 truncate">WAIT</span>
@@ -177,7 +177,7 @@
           </div>
 
           <!-- TradingView Advanced Chart Widget -->
-          <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
+          <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-[380px] lg:min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
@@ -209,7 +209,7 @@
           </div>
 
           <!-- Official TradingView Technical Analysis Widget -->
-          <div id="tv_technical_container" class="bg-[#090A0D] border border-[#242834] rounded p-1.5 overflow-hidden min-h-[215px]"></div>
+          <div id="tv_technical_container" class="bg-[#090A0D] border border-[#242834] rounded p-1.5 overflow-hidden min-h-[340px]"></div>
 
           <!-- Position Sizing & Guardrails Card (2x2 Grid + Max Pos/DD) -->
           <div id="risk-guardrails-card" class="bg-[#090A0D] border border-[#242834] rounded p-2.5 flex flex-col gap-2 text-[10px]">
@@ -502,9 +502,9 @@
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=28"></script>
-  <script src="js/analyzer.js?v=34"></script>
+  <script src="js/analyzer.js?v=35"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=8"></script>
-  <script src="js/app.js?v=31"></script>
+  <script src="js/app.js?v=32"></script>
 </body>
 </html>

@@ -95,7 +95,7 @@ window.XAUApp.chart = (() => {
       interval: techInterval,
       width: '100%',
       isTransparent: true,
-      height: 210,
+      height: 340,
       symbol: 'OANDA:XAUUSD',
       showIntervalTabs: true,
       displayMode: 'single',
