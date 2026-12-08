@@ -273,20 +273,7 @@ window.XAUApp.orderbook = (() => {
 
   function init() {
     bindModeToggle();
-    fetchOandaSnapshot();
-
-    const mkt = getXauMarketState();
-    if (!mkt.open) return;
-
-    pollTimer = setInterval(() => {
-      if (!getXauMarketState().open) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-        if (latestPayload) renderHistogram(latestPayload);
-        return;
-      }
-      fetchOandaSnapshot();
-    }, 30000);
+    renderErrorState('TradingView-only mode active (external OANDA/Binance order book disabled)');
   }
 
   function getLatestSnapshot() {

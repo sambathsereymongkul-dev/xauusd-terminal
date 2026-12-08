@@ -33,17 +33,21 @@ window.XAUApp.chart = (() => {
     if (!container) return;
 
     container.innerHTML = '';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'tradingview-widget-container';
+    wrapper.style.width = '100%';
+    wrapper.style.height = '100%';
 
-    if (typeof TradingView === 'undefined' || !TradingView.widget) {
-      container.innerHTML = `
-        <div class="w-full h-full flex flex-col items-center justify-center text-gray-400 text-xs gap-2">
-          <span>TradingView chart widget could not be loaded (offline or blocked).</span>
-        </div>
-      `;
-      return;
-    }
+    const widgetDiv = document.createElement('div');
+    widgetDiv.className = 'tradingview-widget-container__widget';
+    widgetDiv.style.width = '100%';
+    widgetDiv.style.height = '100%';
 
-    new TradingView.widget({
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    script.async = true;
+    script.text = JSON.stringify({
       autosize: true,
       symbol: 'OANDA:XAUUSD',
       interval: currentInterval,
@@ -51,67 +55,57 @@ window.XAUApp.chart = (() => {
       theme: 'dark',
       style: '1',
       locale: 'en',
-      backgroundColor: '#0B0F19',
+      backgroundColor: '#000000',
       gridColor: 'rgba(255, 255, 255, 0.05)',
-      toolbar_bg: '#0B0F19',
-      enable_publishing: false,
       allow_symbol_change: false,
       hide_top_toolbar: true,
-      hide_legend: true,
+      hide_legend: false,
       hide_side_toolbar: false,
       hide_volume: true,
-      withdateranges: false,
-      save_image: true,
-      container_id: 'tv_chart_container',
-      disabled_features: [
-        'create_volume_indicator_by_default',
-        'header_widget',
-        'timeframes_toolbar'
-      ],
-      overrides: {
-        'paneProperties.background': '#0B0F19',
-        'paneProperties.backgroundType': 'solid',
-        'paneProperties.vertGridProperties.color': '#161a20',
-        'paneProperties.horzGridProperties.color': '#161a20',
-        'scalesProperties.textColor': '#848e9c'
-      },
-      studies: [
-        { id: 'MAExp@tv-basicstudies', inputs: { length: 20 } },
-        { id: 'MAExp@tv-basicstudies', inputs: { length: 50 } },
-        'BB@tv-basicstudies'
-      ],
-      studies_overrides: {
-        'moving average exponential.plot.color': '#f59e0b',
-        'moving average exponential.plot.linewidth': 2,
-        'moving average exponential#1.plot.color': '#38bdf8',
-        'moving average exponential#1.plot.linewidth': 2
-      }
+      calendar: false,
+      studies: ['MAExp@tv-basicstudies'],
+      support_host: 'https://www.tradingview.com'
     });
+
+    wrapper.appendChild(widgetDiv);
+    wrapper.appendChild(script);
+    container.appendChild(wrapper);
   }
 
-  function setChartView(view) {
-    const tvWrap = document.getElementById('tv_chart_container');
-    const oteWrap = document.getElementById('ote_chart_container');
-    document.querySelectorAll('.chart-view-btn').forEach((btn) => {
-      const active = btn.dataset.chartView === view;
-      btn.className = active
-        ? 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors'
-        : 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
+  function renderTvTechnicalWidget(interval = '15') {
+    const container = document.getElementById('tv_technical_container');
+    if (!container) return;
+
+    const tvTechIntervalMap = { '15': '15m', '60': '1h', '240': '4h', D: '1D' };
+    const techInterval = tvTechIntervalMap[interval] || '15m';
+
+    container.innerHTML = '';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'tradingview-widget-container';
+    wrapper.style.width = '100%';
+
+    const widgetDiv = document.createElement('div');
+    widgetDiv.className = 'tradingview-widget-container__widget';
+
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js';
+    script.async = true;
+    script.text = JSON.stringify({
+      interval: techInterval,
+      width: '100%',
+      isTransparent: true,
+      height: 210,
+      symbol: 'OANDA:XAUUSD',
+      showIntervalTabs: true,
+      displayMode: 'single',
+      locale: 'en',
+      colorTheme: 'dark'
     });
-    document.querySelectorAll('.mobile-view-btn').forEach((btn) => {
-      const active = btn.dataset.chartView === view;
-      btn.className = active
-        ? 'mobile-view-btn min-h-[36px] text-xs font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40'
-        : 'mobile-view-btn min-h-[36px] text-xs font-bold rounded text-[#64748B] border border-transparent';
-    });
-    if (view === 'ote') {
-      tvWrap?.classList.add('hidden');
-      oteWrap?.classList.remove('hidden');
-      window.XAUApp.oteChart?.resize();
-    } else {
-      oteWrap?.classList.add('hidden');
-      tvWrap?.classList.remove('hidden');
-    }
+
+    wrapper.appendChild(widgetDiv);
+    wrapper.appendChild(script);
+    container.appendChild(wrapper);
   }
 
   function selectInterval(interval) {
@@ -129,25 +123,19 @@ window.XAUApp.chart = (() => {
         : 'mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
     });
     renderTvChart(interval);
+    renderTvTechnicalWidget(interval);
     const tfMap = { '15': '15M', '60': '1H', '240': '4H', D: '1D' };
-    const tfKey = tfMap[interval] || '1H';
+    const tfKey = tfMap[interval] || '15M';
     window.XAUApp.analyzer?.setTimeframe?.(tfKey);
-    window.XAUApp.oteChart?.setTimeframe?.(tfKey);
   }
 
   function init() {
-    document.querySelectorAll('.chart-view-btn, .mobile-view-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setChartView(btn.dataset.chartView);
-        if (btn.classList.contains('mobile-view-btn')) setMenuOpen(false);
-      });
-    });
-
     document.querySelectorAll('#interval-switcher .interval-btn, #mobile-interval-switcher .mobile-interval-btn').forEach((btn) => {
       btn.addEventListener('click', () => selectInterval(btn.dataset.interval));
     });
 
     renderTvChart(currentInterval);
+    renderTvTechnicalWidget(currentInterval);
   }
 
   function initDrawerAndRail() {

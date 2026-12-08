@@ -424,7 +424,7 @@ class TerminalHandler(SimpleHTTPRequestHandler):
                 self._send_json(502, {"ok": False, "error": "OANDA API error", "detail": str(exc)})
             return
 
-        if parsed.path == "/api/tv-webhook":
+        if parsed.path in ("/api/tv-webhook", "/api/tv-signal"):
             with TV_LOCK:
                 self._send_json(200, {"ok": True, **TV_ALERTS_STATE})
             return
@@ -451,7 +451,7 @@ class TerminalHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path != "/api/tv-webhook":
+        if parsed.path not in ("/api/tv-webhook", "/api/tv-signal"):
             self._send_json(404, {"ok": False, "error": "Not found"})
             return
 

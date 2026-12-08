@@ -1033,78 +1033,12 @@
     return false;
   }
 
-  async function fetchXausSpotFallback(interval) {
-    const expectedMs = INTERVAL_MS[interval] || 60 * 60 * 1000;
-    const [intraRes, spotRes] = await Promise.all([
-      fetch('https://xaus.com/api/v1/intraday?symbol=xau&hours=48', { cache: 'no-store' }),
-      fetch('https://xaus.com/api/v1/spot', { cache: 'no-store' }).catch(() => null)
-    ]);
-    if (!intraRes.ok) throw new Error(`xaus.com HTTP ${intraRes.status}`);
-    const intraJson = await intraRes.json();
-    const points = Array.isArray(intraJson?.points) ? intraJson.points : [];
-    if (points.length === 0) throw new Error('xaus.com returned 0 intraday points');
-
-    let spotPrice = null;
-    if (spotRes && spotRes.ok) {
-      const sj = await spotRes.json();
-      const sp = parseFloat(sj?.spot_usd_oz ?? sj?.xau?.price);
-      if (Number.isFinite(sp) && sp > 500) spotPrice = sp;
-    }
-
-    const buckets = new Map();
-    points
-      .filter((pt) => pt && Number.isFinite(pt.t) && Number.isFinite(pt.p) && pt.p > 500)
-      .sort((a, b) => a.t - b.t)
-      .forEach((pt) => {
-        const tMs = pt.t * 1000;
-        if (interval !== '1d' && isWeekendMarketClosed(tMs)) return;
-        const bTime = Math.floor(tMs / expectedMs) * expectedMs;
-        const px = Number(pt.p);
-        const cur = buckets.get(bTime);
-        if (!cur) {
-          buckets.set(bTime, {
-            time: bTime,
-            open: px,
-            high: px,
-            low: px,
-            close: px,
-            volume: 10,
-            closeTime: bTime + expectedMs - 1,
-            buyVolume: 0,
-            sellVolume: 0
-          });
-        } else {
-          cur.high = Math.max(cur.high, px);
-          cur.low = Math.min(cur.low, px);
-          cur.close = px;
-          cur.volume = Math.max(10, Number(((cur.high - cur.low) * 100).toFixed(2)));
-        }
-      });
-
-    const candles = Array.from(buckets.values()).sort((a, b) => a.time - b.time);
-    if (candles.length === 0) throw new Error('No valid XAU/USD candles aggregated');
-    if (spotPrice !== null) {
-      const last = candles[candles.length - 1];
-      last.close = spotPrice;
-      last.high = Math.max(last.high, spotPrice);
-      last.low = Math.min(last.low, spotPrice);
-    }
-    return {
-      ok: true,
-      error: null,
-      candles,
-      spotPrice: spotPrice ?? candles[candles.length - 1].close,
-      source: 'Keyless XAU/USD Spot (xaus.com)'
-    };
-  }
-
   async function fetchKlines(interval, limit = 500) {
-    // 1. Primary: /api/klines (OANDA:XAUUSD when configured, or TwelveData / Spot-Aligned)
-    let primaryErr = null;
+    // TradingView-only mode: /api/klines if backend configured, no external crypto/xaus fallbacks
     if (typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')) {
       try {
         const ctrlLocal = new AbortController();
-        const tLocal = setTimeout(() => ctrlLocal.abort(), 15000);
+        const tLocal = setTimeout(() => ctrlLocal.abort(), 12000);
         const localRes = await fetch(`/api/klines?interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(limit)}`, {
           signal: ctrlLocal.signal,
           cache: 'no-store'
@@ -1113,27 +1047,12 @@
         if (localRes.ok) {
           const localJson = await localRes.json();
           if (localJson?.ok && Array.isArray(localJson.candles) && localJson.candles.length > 0) {
-            return { ok: true, error: null, candles: localJson.candles, spotPrice: localJson.spotPrice, source: localJson.source || 'OANDA:XAUUSD' };
+            return { ok: true, error: null, candles: localJson.candles, spotPrice: localJson.spotPrice, source: localJson.source || 'TradingView' };
           }
-          primaryErr = localJson?.error || 'Empty /api/klines response';
-        } else {
-          primaryErr = `/api/klines HTTP ${localRes.status}`;
         }
-      } catch (err) {
-        primaryErr = err?.message || '/api/klines network error';
-      }
+      } catch (_) {}
     }
-
-    // 2. Automatic Keyless Spot XAU/USD Backup (CORS-enabled xaus.com, zero crypto)
-    try {
-      return await fetchXausSpotFallback(interval);
-    } catch (fbErr) {
-      return {
-        ok: false,
-        error: `${primaryErr || 'API unavailable'} • Keyless XAU/USD fallback failed: ${fbErr?.message || 'Network error'}`,
-        candles: []
-      };
-    }
+    return { ok: false, error: 'TradingView Webhook / Backend inactive', candles: [] };
   }
 
   async function runMultiTimeframeQuant(liveSpot) {

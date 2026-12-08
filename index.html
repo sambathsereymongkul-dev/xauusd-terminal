@@ -61,12 +61,6 @@
           <button data-interval="240" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
           <button data-interval="D" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
         </div>
-
-        <!-- Chart View Switcher (TV vs OTE + Order Flow) -->
-        <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-view-switcher">
-          <button data-chart-view="tv" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
-          <button data-chart-view="ote" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
-        </div>
       </div>
 
       <!-- Center: Compact Market Session Progress Bar (ASIA | LONDON | NEW YORK) + UTC Clock -->
@@ -113,15 +107,6 @@
 
   <!-- Mobile Dropdown Drawer (< 768px) -->
   <div id="mobile-nav-dropdown" class="hidden md:hidden fixed top-12 inset-x-0 z-50 bg-[#0b0e11] border-b border-white/15 p-3 space-y-3 shadow-2xl">
-    <!-- Chart View Switcher -->
-    <div class="space-y-1">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Chart View</div>
-      <div class="grid grid-cols-2 gap-1 bg-[#12141A] p-1 rounded border border-[#242834]">
-        <button type="button" data-chart-view="tv" class="mobile-view-btn min-h-[36px] text-xs font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40">TV (OANDA:XAUUSD)</button>
-        <button type="button" data-chart-view="ote" class="mobile-view-btn min-h-[36px] text-xs font-bold rounded text-[#64748B] border border-transparent">OTE + Order Flow</button>
-      </div>
-    </div>
-
     <!-- Live Market Info -->
     <div class="flex flex-wrap items-center justify-between gap-2 bg-[#12141A] p-2 rounded border border-[#242834] text-[11px] font-mono-num">
       <div class="flex items-center gap-1 text-[10px] text-[#94A3B8]">
@@ -193,11 +178,6 @@
 
           <!-- TradingView Advanced Chart Widget -->
           <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
-
-          <!-- OTE Zone + Order Flow Lightweight Charts Canvas -->
-          <div id="ote_chart_container" style="will-change: transform; touch-action: pan-x pan-y pinch-zoom;" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]">
-            <div id="ote-chart-diagnostic" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 text-center text-xs font-mono-num text-[#F59E0B] bg-[#000000]/85 pointer-events-none"></div>
-          </div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
@@ -228,25 +208,8 @@
             </div>
           </div>
 
-          <!-- XAU/USD Technical Sentiment Meter -->
-          <div id="volume-pressure-box" class="bg-[#090A0D] border border-[#242834] rounded p-2 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between text-[10px] font-mono-num">
-              <span id="vol-delta-title" class="font-bold text-[#D4AF37] uppercase tracking-wider">XAU/USD TECHNICAL SENTIMENT (15M / 1H / 4H)</span>
-              <span id="vol-net-delta" class="font-bold text-[#F1F5F9]">--</span>
-            </div>
-            <div class="flex items-center justify-between text-[10px] font-mono-num">
-              <span class="text-[#14B8A6] font-bold">BULL: <span id="vol-buy-pct">--%</span></span>
-              <span class="text-[#F43F5E] font-bold">BEAR: <span id="vol-sell-pct">--%</span></span>
-            </div>
-            <div class="w-full h-1.5 bg-[#F43F5E]/85 rounded-full overflow-hidden flex">
-              <div id="vol-buy-bar" class="h-full bg-[#14B8A6] transition-all duration-300" style="width: 50%"></div>
-            </div>
-            <div class="grid grid-cols-3 gap-1 text-[9px] font-mono-num text-center">
-              <div class="bg-[#12141A] border border-[#242834] rounded px-1 py-0.5 text-[#64748B]">15M: <strong id="vol-15m" class="text-[#F1F5F9]">--</strong></div>
-              <div class="bg-[#12141A] border border-[#242834] rounded px-1 py-0.5 text-[#64748B]">1H: <strong id="vol-1h" class="text-[#F1F5F9]">--</strong></div>
-              <div class="bg-[#12141A] border border-[#242834] rounded px-1 py-0.5 text-[#64748B]">4H: <strong id="vol-4h" class="text-[#F1F5F9]">--</strong></div>
-            </div>
-          </div>
+          <!-- Official TradingView Technical Analysis Widget -->
+          <div id="tv_technical_container" class="bg-[#090A0D] border border-[#242834] rounded p-1.5 overflow-hidden min-h-[215px]"></div>
 
           <!-- Position Sizing & Guardrails Card (2x2 Grid + Max Pos/DD) -->
           <div id="risk-guardrails-card" class="bg-[#090A0D] border border-[#242834] rounded p-2.5 flex flex-col gap-2 text-[10px]">
@@ -534,19 +497,14 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-16 lg:bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- TradingView Advanced Chart & Lightweight Charts Scripts -->
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-  <script type="text/javascript" src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-
   <!-- Modular Application Scripts -->
   <script src="js/session.js?v=7"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
-  <script src="js/quant.js?v=27"></script>
-  <script src="js/oteChart.js?v=7"></script>
-  <script src="js/analyzer.js?v=33"></script>
+  <script src="js/quant.js?v=28"></script>
+  <script src="js/analyzer.js?v=34"></script>
   <script src="js/journal.js?v=7"></script>
-  <script src="js/orderbook.js?v=7"></script>
-  <script src="js/app.js?v=30"></script>
+  <script src="js/orderbook.js?v=8"></script>
+  <script src="js/app.js?v=31"></script>
 </body>
 </html>

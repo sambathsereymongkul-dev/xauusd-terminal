@@ -30,11 +30,11 @@ window.XAUApp.analyzer = (() => {
   async function pollTvWebhook() {
     if (typeof window === 'undefined' || !window.location?.protocol?.startsWith('http')) return;
     try {
-      const res = await fetch('/api/tv-webhook', { cache: 'no-store' });
+      const res = await fetch('/api/tv-signal', { cache: 'no-store' });
       if (res.status === 404) {
         if (tvWebhookTimer) { clearInterval(tvWebhookTimer); tvWebhookTimer = null; }
         const badgeEl = document.getElementById('tv-webhook-badge');
-        if (badgeEl) badgeEl.textContent = 'STATIC HOST (NO BACKEND)';
+        if (badgeEl) badgeEl.textContent = 'STATIC HOST (USE WORKER)';
         return;
       }
       if (!res.ok) return;
@@ -47,34 +47,77 @@ window.XAUApp.analyzer = (() => {
       if (!alert) return;
 
       const isBuy = alert.signal === 'BUY';
+      const px = Number(alert.price);
+      if (Number.isFinite(px) && px > 0) {
+        lastValidSpot = px;
+        const spotBadge = document.getElementById('live-spot-badge');
+        if (spotBadge) spotBadge.textContent = `XAU/USD LIVE SPOT: $${px.toFixed(2)}`;
+        const mobSpot = document.getElementById('mobile-live-spot-badge');
+        if (mobSpot) mobSpot.textContent = `$${px.toFixed(2)}`;
+      }
+
+      const oteSigEl = document.getElementById('ote-badge-signal');
+      const oteZoneEl = document.getElementById('ote-badge-zone');
+      const oteFlowEl = document.getElementById('ote-badge-flow');
+      if (oteSigEl) {
+        oteSigEl.textContent = `${alert.tf} ${alert.signal}`;
+        oteSigEl.className = isBuy
+          ? 'px-1.5 py-0.5 rounded font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40 truncate'
+          : 'px-1.5 py-0.5 rounded font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40 truncate';
+      }
+      if (oteZoneEl && Number.isFinite(Number(alert.ote705))) {
+        oteZoneEl.textContent = `OTE 70.5%: $${Number(alert.ote705).toFixed(2)}`;
+        oteZoneEl.className = 'text-[#D4AF37] font-semibold truncate text-right md:text-left';
+      }
+      if (oteFlowEl && Number.isFinite(Number(alert.buyPct)) && Number.isFinite(Number(alert.delta))) {
+        const d = Number(alert.delta);
+        const sign = d >= 0 ? '+' : '';
+        oteFlowEl.textContent = `Buy ${Number(alert.buyPct).toFixed(1)}% / Sell ${Number(alert.sellPct ?? 100 - alert.buyPct).toFixed(1)}% • Δ ${sign}${d.toFixed(1)}`;
+        oteFlowEl.className = d >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
+        const mobDelta = document.getElementById('mobile-delta-badge');
+        if (mobDelta) {
+          mobDelta.textContent = `• Δ ${sign}${d.toFixed(1)}`;
+          mobDelta.className = d >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
+        }
+      }
+
       if (badgeEl) {
-        badgeEl.textContent = `${alert.tf} ${alert.signal} @ $${Number(alert.price).toFixed(2)}`;
+        badgeEl.textContent = `${alert.tf} ${alert.signal} @ $${px.toFixed(2)}`;
         badgeEl.className = isBuy
           ? 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
           : 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40';
       }
       if (detailEl) {
-        if (Number.isFinite(Number(alert.ote705)) || Number.isFinite(Number(alert.delta))) {
-          const parts = [];
-          if (Number.isFinite(Number(alert.ote705))) parts.push(`OTE70.5% $${Number(alert.ote705).toFixed(2)}`);
-          if (Number.isFinite(Number(alert.sl))) parts.push(`SL $${Number(alert.sl).toFixed(2)}`);
-          if (Number.isFinite(Number(alert.tp1))) parts.push(`TP1 $${Number(alert.tp1).toFixed(2)}`);
-          if (Number.isFinite(Number(alert.buyPct))) parts.push(`Buy ${Number(alert.buyPct).toFixed(1)}%`);
-          if (Number.isFinite(Number(alert.delta))) parts.push(`Δ ${Number(alert.delta) >= 0 ? '+' : ''}${Number(alert.delta).toFixed(1)}`);
-          detailEl.textContent = `${parts.join(' • ')} • ${alert.receivedAt}`;
-        } else {
-          detailEl.textContent = `EMA20 $${Number(alert.ema20).toFixed(2)} • EMA50 $${Number(alert.ema50).toFixed(2)} • EMA200 $${Number(alert.ema200).toFixed(2)} • ${alert.receivedAt}`;
-        }
+        const parts = [];
+        if (Number.isFinite(Number(alert.ote705))) parts.push(`OTE70.5% $${Number(alert.ote705).toFixed(2)}`);
+        if (Number.isFinite(Number(alert.sl))) parts.push(`SL $${Number(alert.sl).toFixed(2)}`);
+        if (Number.isFinite(Number(alert.tp1))) parts.push(`TP1 $${Number(alert.tp1).toFixed(2)}`);
+        if (Number.isFinite(Number(alert.buyPct))) parts.push(`Buy ${Number(alert.buyPct).toFixed(1)}%`);
+        if (Number.isFinite(Number(alert.delta))) parts.push(`Δ ${Number(alert.delta) >= 0 ? '+' : ''}${Number(alert.delta).toFixed(1)}`);
+        detailEl.textContent = `${parts.join(' • ')} • ${alert.receivedAt}`;
         detailEl.className = 'text-[10px] font-mono-num text-[#F1F5F9]';
       }
 
       const key = `${alert.tf}:${alert.signal}:${alert.receivedAt}`;
       if (lastTvWebhookKey !== null && lastTvWebhookKey !== key) {
-        window.XAUApp.showToast?.(
-          `📡 TV WEBHOOK ${alert.tf} ${alert.signal} @ $${Number(alert.price).toFixed(2)}`,
-          isBuy ? 'success' : 'error'
-        );
-        playSignalChime(isBuy);
+        triggerEntryAlert({
+          tf: alert.tf,
+          signal: alert.signal,
+          entryMid: px,
+          entry: `${(px - 1.5).toFixed(2)} - ${(px + 1.5).toFixed(2)}`,
+          sl: Number.isFinite(Number(alert.sl)) ? Number(alert.sl) : isBuy ? px - 5 : px + 5,
+          tp1: Number.isFinite(Number(alert.tp1)) ? Number(alert.tp1) : isBuy ? px + 20 : px - 20,
+          tp2: Number.isFinite(Number(alert.tp2)) ? Number(alert.tp2) : isBuy ? px + 30 : px - 30,
+          stopDist: 5,
+          beDist: 8,
+          beTrigger: isBuy ? px + 8 : px - 8,
+          candleTime: Date.now(),
+          direction: isBuy ? 'LONG' : 'SHORT',
+          confidence: 90,
+          mode: `TV WEBHOOK ${alert.tf}`,
+          session: 'TradingView',
+          rr: 6
+        });
       }
       lastTvWebhookKey = key;
     } catch (_) {}
@@ -155,25 +198,6 @@ window.XAUApp.analyzer = (() => {
         }
       } catch (_) {}
     }
-
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch('https://xaus.com/api/v1/spot', {
-        signal: controller.signal,
-        cache: 'no-store'
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        const price = parseFloat(data?.spot_usd_oz ?? data?.xau?.price);
-        if (Number.isFinite(price) && price > 500) {
-          lastValidSpot = price;
-          lastValidSpotTime = Date.now();
-          return { ok: true, price, stale: false, source: 'XAU/USD Spot (xaus.com)' };
-        }
-      }
-    } catch (_) {}
 
     try {
       const controller = new AbortController();
@@ -1535,7 +1559,7 @@ window.XAUApp.analyzer = (() => {
     });
 
     document.getElementById('copy-tv-webhook-btn')?.addEventListener('click', async () => {
-      const webhookUrl = `${window.location.origin}/api/tv-webhook`;
+      const webhookUrl = `${window.location.origin}/api/tv-signal`;
       const template = JSON.stringify(
         {
           secret: 'MY_TV_SECRET',
