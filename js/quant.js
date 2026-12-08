@@ -1034,11 +1034,11 @@
   }
 
   async function fetchKlines(interval, limit = 500) {
-    // TradingView-only mode: /api/klines if backend configured, no external crypto/xaus fallbacks
+    // 1. Try local / serverless /api/klines first
     if (typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')) {
       try {
         const ctrlLocal = new AbortController();
-        const tLocal = setTimeout(() => ctrlLocal.abort(), 12000);
+        const tLocal = setTimeout(() => ctrlLocal.abort(), 10000);
         const localRes = await fetch(`/api/klines?interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(limit)}`, {
           signal: ctrlLocal.signal,
           cache: 'no-store'
@@ -1052,7 +1052,42 @@
         }
       } catch (_) {}
     }
-    return { ok: false, error: 'TradingView Webhook / Backend inactive', candles: [] };
+
+    // 2. Client-side public CORS fallback (for GitHub Pages static hosting)
+    try {
+      const fetchLimit = Math.max(250, Number(limit) || 250);
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 12000);
+      const url = `https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=${encodeURIComponent(interval)}&limit=${fetchLimit}`;
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}`, candles: [] };
+      const raw = await res.json();
+      if (!Array.isArray(raw) || raw.length === 0) return { ok: false, error: 'Empty klines response', candles: [] };
+
+      const candles = raw
+        .map((k) => {
+          const volume = parseFloat(k[5]) || 0;
+          const buyVolume = parseFloat(k[9]) || 0;
+          const sellVolume = Math.max(0, volume - buyVolume);
+          return {
+            time: Number(k[0]),
+            open: parseFloat(k[1]),
+            high: parseFloat(k[2]),
+            low: parseFloat(k[3]),
+            close: parseFloat(k[4]),
+            volume,
+            closeTime: Number(k[6]),
+            buyVolume,
+            sellVolume
+          };
+        })
+        .filter((c) => interval === '1d' || !isWeekendMarketClosed(c.time));
+
+      return { ok: true, error: null, candles, source: 'LIVE CLIENT ENGINE' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Network error', candles: [] };
+    }
   }
 
   async function runMultiTimeframeQuant(liveSpot) {

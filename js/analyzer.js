@@ -15,16 +15,18 @@ window.XAUApp.analyzer = (() => {
   let isScanning = false;
   let isMuted = false;
   let trackedTrade = null;
-  let liveWs = null;
-  let spotBasisOffset = null;
-  let lastPaxgPrice = null;
-  let lastWsUiMs = 0;
 
   // Track last logged and alerted closed-candle timestamps per timeframe to prevent duplicates
   const lastLoggedCandleMap = {};
   const lastAlertedCandleMap = {};
   let lastTvWebhookKey = null;
 
+  let aggBuyVol = 0;
+  let aggSellVol = 0;
+  let aggWindowStart = Date.now();
+  let lastPaxgPx = null;
+  let spotBasisOffset = null;
+  let aggWs = null;
   let tvWebhookTimer = null;
 
   async function pollTvWebhook() {
@@ -36,12 +38,12 @@ window.XAUApp.analyzer = (() => {
         const badgeEl = document.getElementById('tv-webhook-badge');
         const detailEl = document.getElementById('tv-webhook-detail');
         if (badgeEl) {
-          badgeEl.textContent = 'TV WIDGET MODE';
+          badgeEl.textContent = 'CLIENT ENGINE ACTIVE';
           badgeEl.className = 'px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40';
         }
         if (detailEl) {
-          detailEl.textContent = 'LIVE TV WIDGET MODE (CONNECT CLOUDFLARE FOR WEBHOOKS)';
-          detailEl.className = 'text-[10px] font-mono-num text-[#94A3B8]';
+          detailEl.textContent = '● LIVE CLIENT ENGINE — RSI, ATR, OTE & @aggTrade Delta active';
+          detailEl.className = 'text-[10px] font-mono-num text-[#14B8A6]';
         }
         return;
       }
@@ -627,7 +629,8 @@ window.XAUApp.analyzer = (() => {
       liveSpotBadge.className = 'px-2 py-0.5 text-[10px] font-mono-num font-bold uppercase tracking-wider rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40';
     }
     if (feedSourceEl) {
-      feedSourceEl.textContent = 'LIVE TV WIDGET MODE (CONNECT CLOUDFLARE FOR WEBHOOKS)';
+      feedSourceEl.textContent = '● LIVE CLIENT ENGINE';
+      feedSourceEl.className = 'truncate max-w-[200px] text-[#10B981] font-semibold';
     }
 
     if (container) {
@@ -668,9 +671,9 @@ window.XAUApp.analyzer = (() => {
       }
       if (atrEl) atrEl.textContent = `$${q1h.atr.toFixed(2)}`;
       if (emaEl) {
-        const bull = q1h.ema20 > q1h.ema50 && q1h.ema50 > q1h.ema200;
-        const bear = q1h.ema20 < q1h.ema50 && q1h.ema50 < q1h.ema200;
-        emaEl.textContent = bull ? 'BULL (20>50>200)' : bear ? 'BEAR (20<50<200)' : 'MIXED';
+        const bull = q1h.price > q1h.ema20 && q1h.ema20 > q1h.ema50;
+        const bear = q1h.price < q1h.ema20 && q1h.ema20 < q1h.ema50;
+        emaEl.textContent = bull ? 'BULL (1H)' : bear ? 'BEAR (1H)' : 'MIXED';
         emaEl.className = `text-[10px] font-mono-num font-bold ${
           bull ? 'text-[#10B981]' : bear ? 'text-[#EF4444]' : 'text-[#F59E0B]'
         }`;
@@ -678,9 +681,11 @@ window.XAUApp.analyzer = (() => {
     }
 
     if (q4h && q4h.valid && htfEl) {
-      htfEl.textContent = q4h.signal;
+      const bull4h = q4h.price > q4h.ema20 && q4h.ema20 > q4h.ema50;
+      const bear4h = q4h.price < q4h.ema20 && q4h.ema20 < q4h.ema50;
+      htfEl.textContent = bull4h ? 'BULL (4H)' : bear4h ? 'BEAR (4H)' : 'MIXED';
       htfEl.className = `text-[11px] font-mono-num font-bold ${
-        q4h.signal === 'BUY' ? 'text-[#10B981]' : q4h.signal === 'SELL' ? 'text-[#EF4444]' : 'text-[#F59E0B]'
+        bull4h ? 'text-[#10B981]' : bear4h ? 'text-[#EF4444]' : 'text-[#F59E0B]'
       }`;
     }
 
@@ -892,8 +897,8 @@ window.XAUApp.analyzer = (() => {
       }
 
       const livePrice = spotRes.price;
-      if (Number.isFinite(lastPaxgPrice) && lastPaxgPrice > 0) {
-        spotBasisOffset = livePrice - lastPaxgPrice;
+      if (Number.isFinite(lastPaxgPx) && lastPaxgPx > 0) {
+        spotBasisOffset = livePrice - lastPaxgPx;
       }
       updateTrackedTrade(livePrice);
       window.XAUApp.oteChart?.updateSpotTick?.(livePrice);
@@ -1204,8 +1209,11 @@ window.XAUApp.analyzer = (() => {
       const mobSpot = document.getElementById('mobile-live-spot-badge');
       if (mobSpot) mobSpot.textContent = `$${livePrice.toFixed(2)}`;
     }
-    if (feedSourceEl) feedSourceEl.textContent = 'Feed: XAU/USD Spot';
-    if (lastTimeEl && livePrice) lastTimeEl.textContent = `Last scan: ${formatHms()}`;
+    if (feedSourceEl) {
+      feedSourceEl.textContent = '● LIVE CLIENT ENGINE';
+      feedSourceEl.className = 'truncate max-w-[200px] text-[#10B981] font-semibold';
+    }
+    if (lastTimeEl && livePrice) lastTimeEl.textContent = `Last: ${formatHms()}`;
     if (!container) return;
 
     const strict = isStrictMode();
@@ -1483,41 +1491,68 @@ window.XAUApp.analyzer = (() => {
     }
   }
 
+  function updateLiveDeltaDisplay() {
+    const flowEl = document.getElementById('ote-badge-flow');
+    const mobDelta = document.getElementById('mobile-delta-badge');
+    const tot = aggBuyVol + aggSellVol;
+    if (tot <= 0) return;
+
+    const buyPct = (aggBuyVol / tot) * 100;
+    const sellPct = 100 - buyPct;
+    const delta = aggBuyVol - aggSellVol;
+    const sign = delta >= 0 ? '+' : '';
+    if (flowEl) {
+      flowEl.textContent = `Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${delta.toFixed(1)}`;
+      flowEl.className = delta >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
+    }
+    if (mobDelta) {
+      mobDelta.textContent = `• Δ ${sign}${delta.toFixed(1)}`;
+      mobDelta.className = delta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
+    }
+  }
+
   function connectLiveTickStream() {
-    if (typeof window === 'undefined') return;
-    setInterval(async () => {
-      if (window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) return;
-      const res = await fetchLiveGoldPrice();
-      if (!res?.ok || !Number.isFinite(res.price)) return;
-      const liveSpot = Number(res.price.toFixed(2));
-      lastValidSpot = liveSpot;
-      window.XAUApp.oteChart?.updateSpotTick?.(liveSpot);
-      updateTrackedTrade(liveSpot);
+    if (typeof WebSocket === 'undefined') return;
+    if (aggWs && (aggWs.readyState === WebSocket.OPEN || aggWs.readyState === WebSocket.CONNECTING)) return;
 
-      const spotBadge = document.getElementById('live-spot-badge');
-      if (spotBadge) spotBadge.textContent = `XAU/USD LIVE SPOT: $${liveSpot.toFixed(2)}`;
-      const mobSpotBadge = document.getElementById('mobile-live-spot-badge');
-      if (mobSpotBadge) mobSpotBadge.textContent = `$${liveSpot.toFixed(2)}`;
+    try {
+      aggWs = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@aggTrade');
+      aggWs.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          const px = parseFloat(msg?.p);
+          const qty = parseFloat(msg?.q);
+          if (!Number.isFinite(px) || px <= 0) return;
+          lastPaxgPx = px;
 
-      const bar = window.XAUApp.oteChart?.getLastBar?.();
-      const flowEl = document.getElementById('ote-badge-flow');
-      if (bar && flowEl) {
-        const hi = Math.max(bar.high, liveSpot);
-        const lo = Math.min(bar.low, liveSpot);
-        const rng = Math.max(0.01, hi - lo);
-        const buyPct = Math.max(0, Math.min(100, ((liveSpot - lo) / rng) * 100));
-        const sellPct = 100 - buyPct;
-        const liveDelta = (liveSpot - bar.open) * 100;
-        const sign = liveDelta >= 0 ? '+' : '';
-        flowEl.textContent = `Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${liveDelta.toFixed(1)}`;
-        flowEl.className = liveDelta >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
-        const mobDelta = document.getElementById('mobile-delta-badge');
-        if (mobDelta) {
-          mobDelta.textContent = `• Δ ${sign}${liveDelta.toFixed(1)}`;
-          mobDelta.className = liveDelta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
-        }
-      }
-    }, 2000);
+          if (Date.now() - aggWindowStart > 120000) {
+            aggBuyVol *= 0.5;
+            aggSellVol *= 0.5;
+            aggWindowStart = Date.now();
+          }
+          if (Number.isFinite(qty) && qty > 0) {
+            if (msg.m === false) aggBuyVol += qty * 100;
+            else aggSellVol += qty * 100;
+          }
+
+          if (spotBasisOffset === null) {
+            spotBasisOffset = Number.isFinite(lastValidSpot) && lastValidSpot > 0 ? lastValidSpot - px : 0;
+          }
+          const liveSpot = Number((px + spotBasisOffset).toFixed(2));
+          lastValidSpot = liveSpot;
+          updateTrackedTrade(liveSpot);
+
+          const spotBadge = document.getElementById('live-spot-badge');
+          if (spotBadge) spotBadge.textContent = `XAU/USD LIVE SPOT: $${liveSpot.toFixed(2)}`;
+          const mobSpotBadge = document.getElementById('mobile-live-spot-badge');
+          if (mobSpotBadge) mobSpotBadge.textContent = `$${liveSpot.toFixed(2)}`;
+        } catch (_) {}
+      };
+      aggWs.onclose = () => {
+        aggWs = null;
+        setTimeout(connectLiveTickStream, 3000);
+      };
+    } catch (_) {}
   }
 
   function init() {
@@ -1621,6 +1656,9 @@ window.XAUApp.analyzer = (() => {
     setInterval(() => {
       const cdEl = document.getElementById('radar-15m-countdown');
       if (cdEl) cdEl.textContent = `Next 15M close in ${get15mCountdownText()}`;
+      const lastTimeEl = document.getElementById('last-analyzed-time');
+      if (lastTimeEl) lastTimeEl.textContent = `Last: ${formatHms()}`;
+      updateLiveDeltaDisplay();
       if (!autoRunEnabled || isScanning) return;
       autoCountdown -= 1;
       if (autoCountdown <= 0) {
