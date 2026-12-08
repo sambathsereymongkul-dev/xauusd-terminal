@@ -85,7 +85,31 @@ def is_weekend_closed_utc(ts_ms: int) -> bool:
 
 
 def fetch_spot_xauusd() -> dict:
-    """Fetch true Spot XAU/USD quote from Swissquote public BBO, fallback to gold-api."""
+    """Fetch true Spot XAU/USD quote from OANDA (if configured), Swissquote BBO, or gold-api."""
+    oanda_key = os.environ.get("OANDA_API_KEY", "").strip()
+    if oanda_key:
+        try:
+            oanda_url = os.environ.get("OANDA_API_URL", "https://api-fxpractice.oanda.com").strip().rstrip("/")
+            req = urllib.request.Request(
+                f"{oanda_url}/v3/instruments/XAU_USD/candles?granularity=M1&count=1&price=M",
+                headers={"Authorization": f"Bearer {oanda_key}", "User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                d = json.loads(resp.read().decode("utf-8"))
+            candles = d.get("candles") or []
+            if candles:
+                mid = float(candles[-1]["mid"]["c"])
+                return {
+                    "ok": True,
+                    "symbol": "XAU/USD",
+                    "bid": round(mid, 2),
+                    "ask": round(mid, 2),
+                    "price": round(mid, 2),
+                    "source": "OANDA:XAUUSD Spot",
+                }
+        except Exception:
+            pass
+
     try:
         url = "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})

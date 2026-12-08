@@ -179,7 +179,7 @@ window.XAUApp.analyzer = (() => {
         if (Number.isFinite(price) && price > 500) {
           lastValidSpot = price;
           lastValidSpotTime = Date.now();
-          return { ok: true, price, stale: false, source: 'XAU/USD (goldprice.org) + PAXGUSDT (Binance)' };
+          return { ok: true, price, stale: false, source: 'XAU/USD (goldprice.org)' };
         }
       }
     } catch (_) {}
@@ -989,17 +989,17 @@ window.XAUApp.analyzer = (() => {
     return bar;
   }
 
-  function triggerEntryAlert(sig, isPreview = false) {
+  function triggerEntryAlert(sig) {
     if (!sig || (sig.signal !== 'BUY' && sig.signal !== 'SELL')) return;
     const isBuy = sig.signal === 'BUY';
-    startTrackingTrade(sig, isPreview);
+    startTrackingTrade(sig, false);
 
     playSignalChime(isBuy);
 
     const banner = document.getElementById('entry-alert-banner');
     const bannerText = document.getElementById('entry-alert-banner-text');
     if (banner && bannerText) {
-      bannerText.textContent = `🚨 ${isPreview ? '[TEST] ' : ''}ENTRY TRIGGERED: ${sig.signal} XAU/USD (${sig.tf}) @ $${sig.entryMid.toFixed(2)} | SL: $${sig.sl.toFixed(2)} (-$${sig.stopDist.toFixed(2)}) | BE: +$${sig.beDist.toFixed(2)} | TP1: $${sig.tp1.toFixed(2)} | TP2: $${sig.tp2.toFixed(2)}`;
+      bannerText.textContent = `🚨 ENTRY TRIGGERED: ${sig.signal} XAU/USD (${sig.tf}) @ $${sig.entryMid.toFixed(2)} | SL: $${sig.sl.toFixed(2)} (-$${sig.stopDist.toFixed(2)}) | BE: +$${sig.beDist.toFixed(2)} | TP1: $${sig.tp1.toFixed(2)} | TP2: $${sig.tp2.toFixed(2)}`;
       banner.className = isBuy
         ? 'shrink-0 px-4 py-2 bg-[#10B981]/20 border-b border-[#10B981]/60 text-[#10B981] flex items-center justify-between gap-3 text-xs font-mono-num font-bold animate-pulse'
         : 'shrink-0 px-4 py-2 bg-[#EF4444]/20 border-b border-[#EF4444]/60 text-[#EF4444] flex items-center justify-between gap-3 text-xs font-mono-num font-bold animate-pulse';
@@ -1018,68 +1018,9 @@ window.XAUApp.analyzer = (() => {
       } catch (_) {}
     }
 
-    if (window.XAUApp.journal?.addSignal) {
-      if (isPreview || lastLoggedCandleMap[sig.tf] !== sig.candleTime) {
-        if (!isPreview) lastLoggedCandleMap[sig.tf] = sig.candleTime;
-        window.XAUApp.journal.addSignal(sig);
-      }
-    }
-  }
-
-  function triggerTestEntryAlert() {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      try { Notification.requestPermission(); } catch (_) {}
-    }
-    const px = Number.isFinite(lastValidSpot) && lastValidSpot > 0 ? lastValidSpot : 3794.59;
-    const tf = activeTfTab !== 'ALL' ? activeTfTab : '15M';
-    const testSig = {
-      valid: true,
-      tf,
-      tfLabel: `${tf} TEST ENTRY`,
-      mode: `TEST ${tf}`,
-      signal: 'BUY',
-      direction: 'LONG',
-      isStrong: true,
-      grade: 'A+',
-      pillarCount: 4,
-      confluenceScore: 92,
-      confidence: 92,
-      candleTime: Date.now(),
-      candleTimeStr: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
-      entryMid: px,
-      entry: `${(px - 1.5).toFixed(2)} - ${(px + 1.5).toFixed(2)}`,
-      stopDist: 5.0,
-      beDist: 8.0,
-      tp1Dist: 20.0,
-      tp2Dist: 30.0,
-      rrTarget: 6.0,
-      rr: 6.0,
-      sl: px - 5.0,
-      beTrigger: px + 8.0,
-      tp1: px + 20.0,
-      tp2: px + 30.0,
-      recommendedLots: getRiskConfig().dollarRisk / 500,
-      dollarRisk: getRiskConfig().dollarRisk,
-      strategyTags: ['EMA: 20>50>200', 'ICT: FVG Retest', 'BBMA: Re-entry', 'Session: Active'],
-      invalidationLevel: px - 6.5,
-      reasons: [
-        'Test preview: EMA 20 > EMA 50 > EMA 200 aligned',
-        'RSI(14) momentum confirmed in bullish zone',
-        'Pullback into FVG / EMA20 support zone',
-        'Risk fixed at -$5.00 SL / +$8.00 BE / +$20-$30 TP'
-      ],
-      htfAligned: true,
-      htfOpposed: false,
-      session: 'LIVE PREVIEW'
-    };
-
-    const container = document.getElementById('mtf-signals-container');
-    triggerEntryAlert(testSig, true);
-    if (container) {
-      container.innerHTML = '';
-      const trackerEl = buildTrackedTradeBarElement();
-      if (trackerEl) container.appendChild(trackerEl);
-      container.appendChild(buildActionableCardElement(testSig));
+    if (window.XAUApp.journal?.addSignal && lastLoggedCandleMap[sig.tf] !== sig.candleTime) {
+      lastLoggedCandleMap[sig.tf] = sig.candleTime;
+      window.XAUApp.journal.addSignal(sig);
     }
   }
 
@@ -1484,73 +1425,40 @@ window.XAUApp.analyzer = (() => {
   }
 
   function connectLiveTickStream() {
-    if (typeof WebSocket === 'undefined') return;
-    if (window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) return;
-    if (liveWs && (liveWs.readyState === WebSocket.OPEN || liveWs.readyState === WebSocket.CONNECTING)) return;
+    if (typeof window === 'undefined') return;
+    setInterval(async () => {
+      if (window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) return;
+      const res = await fetchLiveGoldPrice();
+      if (!res?.ok || !Number.isFinite(res.price)) return;
+      const liveSpot = Number(res.price.toFixed(2));
+      lastValidSpot = liveSpot;
+      window.XAUApp.oteChart?.updateSpotTick?.(liveSpot);
+      updateTrackedTrade(liveSpot);
 
-    try {
-      liveWs = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@aggTrade');
-      liveWs.onmessage = (evt) => {
-        if (window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) {
-          try { liveWs.close(); } catch (_) {}
-          return;
+      const spotBadge = document.getElementById('live-spot-badge');
+      if (spotBadge) spotBadge.textContent = `XAU/USD LIVE SPOT: $${liveSpot.toFixed(2)}`;
+      const mobSpotBadge = document.getElementById('mobile-live-spot-badge');
+      if (mobSpotBadge) mobSpotBadge.textContent = `$${liveSpot.toFixed(2)}`;
+
+      const bar = window.XAUApp.oteChart?.getLastBar?.();
+      const flowEl = document.getElementById('ote-badge-flow');
+      if (bar && flowEl) {
+        const hi = Math.max(bar.high, liveSpot);
+        const lo = Math.min(bar.low, liveSpot);
+        const rng = Math.max(0.01, hi - lo);
+        const buyPct = Math.max(0, Math.min(100, ((liveSpot - lo) / rng) * 100));
+        const sellPct = 100 - buyPct;
+        const liveDelta = (liveSpot - bar.open) * 100;
+        const sign = liveDelta >= 0 ? '+' : '';
+        flowEl.textContent = `Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${liveDelta.toFixed(1)}`;
+        flowEl.className = liveDelta >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
+        const mobDelta = document.getElementById('mobile-delta-badge');
+        if (mobDelta) {
+          mobDelta.textContent = `• Δ ${sign}${liveDelta.toFixed(1)}`;
+          mobDelta.className = liveDelta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
         }
-        try {
-          const msg = JSON.parse(evt.data);
-          const px = parseFloat(msg?.p);
-          if (!Number.isFinite(px) || px <= 0) return;
-          lastPaxgPrice = px;
-
-          if (spotBasisOffset === null) {
-            if (!Number.isFinite(lastValidSpot) || lastValidSpot <= 0) return;
-            spotBasisOffset = lastValidSpot - px;
-          }
-
-          const liveSpot = Number((px + spotBasisOffset).toFixed(2));
-          lastValidSpot = liveSpot;
-          window.XAUApp.oteChart?.updateSpotTick?.(liveSpot);
-          updateTrackedTrade(liveSpot);
-
-          const now = Date.now();
-          if (now - lastWsUiMs < 200) return;
-          lastWsUiMs = now;
-
-          const spotBadge = document.getElementById('live-spot-badge');
-          if (spotBadge) {
-            spotBadge.textContent = `XAU/USD LIVE SPOT: $${liveSpot.toFixed(2)}`;
-          }
-          const mobSpotBadge = document.getElementById('mobile-live-spot-badge');
-          if (mobSpotBadge) {
-            mobSpotBadge.textContent = `$${liveSpot.toFixed(2)}`;
-          }
-
-          const bar = window.XAUApp.oteChart?.getLastBar?.();
-          const flowEl = document.getElementById('ote-badge-flow');
-          if (bar && flowEl) {
-            const hi = Math.max(bar.high, liveSpot);
-            const lo = Math.min(bar.low, liveSpot);
-            const rng = Math.max(0.01, hi - lo);
-            const buyPct = Math.max(0, Math.min(100, ((liveSpot - lo) / rng) * 100));
-            const sellPct = 100 - buyPct;
-            const liveDelta = (liveSpot - bar.open) * 100;
-            const sign = liveDelta >= 0 ? '+' : '';
-            flowEl.textContent = `Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${liveDelta.toFixed(1)}`;
-            flowEl.className = liveDelta >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
-            const mobDelta = document.getElementById('mobile-delta-badge');
-            if (mobDelta) {
-              mobDelta.textContent = `• Δ ${sign}${liveDelta.toFixed(1)}`;
-              mobDelta.className = liveDelta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
-            }
-          }
-        } catch (_) {}
-      };
-      liveWs.onclose = () => {
-        liveWs = null;
-        if (!window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) {
-          setTimeout(connectLiveTickStream, 3000);
-        }
-      };
-    } catch (_) {}
+      }
+    }, 2000);
   }
 
   function init() {
@@ -1579,7 +1487,6 @@ window.XAUApp.analyzer = (() => {
         ? 'px-2 py-1 rounded bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/40 text-[10px] font-mono-num font-bold transition-colors'
         : 'px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-[10px] font-mono-num font-bold transition-colors';
     });
-    document.getElementById('test-entry-alert-btn')?.addEventListener('click', triggerTestEntryAlert);
     document.getElementById('entry-alert-close')?.addEventListener('click', () => {
       document.getElementById('entry-alert-banner')?.classList.add('hidden');
     });
