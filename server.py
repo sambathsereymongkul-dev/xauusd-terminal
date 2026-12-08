@@ -26,7 +26,7 @@ TV_LOCK = threading.Lock()
 CACHE_LOCK = threading.Lock()
 KLINES_CACHE: dict[str, tuple[float, dict]] = {}
 SPOT_CACHE: dict[str, tuple[float, dict]] = {}
-CACHE_TTL_SEC = 25.0
+CACHE_TTL_SEC = 5.0
 
 TV_TF_MAP = {
     "15": "15M",

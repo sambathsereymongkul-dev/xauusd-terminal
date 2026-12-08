@@ -12,6 +12,10 @@ window.XAUApp.oteChart = (() => {
   let cachedQuantMap = null;
   let cachedSpot = null;
   let hasFit = false;
+  let loadedSeriesKey = null;
+  let loadedOverlayKey = null;
+  let lastBar = null;
+  let pendingRafId = null;
 
   class OteZonePrimitive {
     constructor() {
@@ -76,8 +80,26 @@ window.XAUApp.oteChart = (() => {
           horzLines: { color: '#14171c' }
         },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: true
+        },
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: { time: true, price: true }
+        },
+        kineticScroll: { touch: true, mouse: true },
         rightPriceScale: { borderColor: '#242834' },
-        timeScale: { borderColor: '#242834', timeVisible: true, secondsVisible: false }
+        timeScale: {
+          borderColor: '#242834',
+          timeVisible: true,
+          secondsVisible: false,
+          rightOffset: 12,
+          barSpacing: 8
+        }
       });
 
       candleSeries = chart.addCandlestickSeries({
@@ -154,89 +176,128 @@ window.XAUApp.oteChart = (() => {
       close: Number(c.close.toFixed(2))
     }));
 
-    candleSeries.setData(candleData);
-
-    // Markers from OTE + Order Flow / confirmed closed candles
-    const markers = [];
-    if (q.signal === 'BUY' || q.signal === 'SELL') {
-      const lastBar = candleData[candleData.length - 1];
-      markers.push({
-        time: lastBar.time,
-        position: q.signal === 'BUY' ? 'belowBar' : 'aboveBar',
-        color: q.signal === 'BUY' ? '#0ecb81' : '#f6465d',
-        shape: q.signal === 'BUY' ? 'arrowUp' : 'arrowDown',
-        text: q.oteAligned ? `${q.signal} A+ OTE` : q.signal
-      });
+    const seriesKey = `${currentTf}:${candleData[0].time}:${candleData[candleData.length - 1].time}:${candleData.length}`;
+    const rawLast = candleData[candleData.length - 1];
+    if (Number.isFinite(cachedSpot)) {
+      rawLast.close = Number(cachedSpot.toFixed(2));
+      rawLast.high = Number(Math.max(rawLast.high, cachedSpot).toFixed(2));
+      rawLast.low = Number(Math.min(rawLast.low, cachedSpot).toFixed(2));
     }
-    candleSeries.setMarkers(markers);
+    lastBar = rawLast;
 
-    clearPriceLines();
-    activeOteData = q.ote || null;
-    if (otePrimitive) otePrimitive.setOte(activeOteData);
-
-    if (activeOteData) {
-      const isBull = activeOteData.direction === 'BULL';
-      const zoneColor = isBull ? '#0ecb81' : '#f6465d';
-      activePriceLines.push(
-        candleSeries.createPriceLine({
-          price: activeOteData.eq,
-          color: '#64748B',
-          lineWidth: 1,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: '50.0% EQ'
-        }),
-        candleSeries.createPriceLine({
-          price: activeOteData.fib618,
-          color: zoneColor,
-          lineWidth: 1,
-          lineStyle: 0,
-          axisLabelVisible: true,
-          title: '61.8% OTE'
-        }),
-        candleSeries.createPriceLine({
-          price: activeOteData.fib705,
-          color: '#D4AF37',
-          lineWidth: 2,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: '70.5% SWEET SPOT'
-        }),
-        candleSeries.createPriceLine({
-          price: activeOteData.fib786,
-          color: zoneColor,
-          lineWidth: 1,
-          lineStyle: 0,
-          axisLabelVisible: true,
-          title: '78.6% OTE'
-        })
-      );
+    if (loadedSeriesKey !== seriesKey) {
+      candleSeries.setData(candleData);
+      loadedSeriesKey = seriesKey;
+      hasFit = false;
+    } else {
+      candleSeries.update(lastBar);
     }
 
-    if (q.signal === 'BUY' || q.signal === 'SELL') {
-      const entryPx = Number.isFinite(cachedSpot) ? cachedSpot : candleData[candleData.length - 1].close;
-      const isBuy = q.signal === 'BUY';
-      const slPx = isBuy ? entryPx - 5.0 : entryPx + 5.0;
-      const tp1Px = activeOteData ? activeOteData.tp1 : isBuy ? entryPx + 20.0 : entryPx - 20.0;
-      const tp2Px = activeOteData ? activeOteData.tp2 : isBuy ? entryPx + 30.0 : entryPx - 30.0;
+    const overlayKey = `${seriesKey}:${q.signal}:${q.ote?.fib705 || ''}:${q.oteAligned}`;
+    if (loadedOverlayKey !== overlayKey) {
+      loadedOverlayKey = overlayKey;
 
-      activePriceLines.push(
-        candleSeries.createPriceLine({ price: entryPx, color: '#38bdf8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }),
-        candleSeries.createPriceLine({ price: slPx, color: '#f6465d', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' }),
-        candleSeries.createPriceLine({ price: tp1Px, color: '#f59e0b', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP1' }),
-        candleSeries.createPriceLine({ price: tp2Px, color: '#0ecb81', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: 'TP2' })
-      );
+      const markers = [];
+      if (q.signal === 'BUY' || q.signal === 'SELL') {
+        const barTime = candleData[candleData.length - 1].time;
+        markers.push({
+          time: barTime,
+          position: q.signal === 'BUY' ? 'belowBar' : 'aboveBar',
+          color: q.signal === 'BUY' ? '#0ecb81' : '#f6465d',
+          shape: q.signal === 'BUY' ? 'arrowUp' : 'arrowDown',
+          text: q.oteAligned ? `${q.signal} A+ OTE` : q.signal
+        });
+      }
+      candleSeries.setMarkers(markers);
+
+      clearPriceLines();
+      activeOteData = q.ote || null;
+      if (otePrimitive) otePrimitive.setOte(activeOteData);
+
+      if (activeOteData) {
+        const isBull = activeOteData.direction === 'BULL';
+        const zoneColor = isBull ? '#0ecb81' : '#f6465d';
+        activePriceLines.push(
+          candleSeries.createPriceLine({
+            price: activeOteData.eq,
+            color: '#64748B',
+            lineWidth: 1,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: '50.0% EQ'
+          }),
+          candleSeries.createPriceLine({
+            price: activeOteData.fib618,
+            color: zoneColor,
+            lineWidth: 1,
+            lineStyle: 0,
+            axisLabelVisible: true,
+            title: '61.8% OTE'
+          }),
+          candleSeries.createPriceLine({
+            price: activeOteData.fib705,
+            color: '#D4AF37',
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: '70.5% SWEET SPOT'
+          }),
+          candleSeries.createPriceLine({
+            price: activeOteData.fib786,
+            color: zoneColor,
+            lineWidth: 1,
+            lineStyle: 0,
+            axisLabelVisible: true,
+            title: '78.6% OTE'
+          })
+        );
+      }
+
+      if (q.signal === 'BUY' || q.signal === 'SELL') {
+        const entryPx = Number.isFinite(cachedSpot) ? cachedSpot : candleData[candleData.length - 1].close;
+        const isBuy = q.signal === 'BUY';
+        const slPx = isBuy ? entryPx - 5.0 : entryPx + 5.0;
+        const tp1Px = activeOteData ? activeOteData.tp1 : isBuy ? entryPx + 20.0 : entryPx - 20.0;
+        const tp2Px = activeOteData ? activeOteData.tp2 : isBuy ? entryPx + 30.0 : entryPx - 30.0;
+
+        activePriceLines.push(
+          candleSeries.createPriceLine({ price: entryPx, color: '#38bdf8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }),
+          candleSeries.createPriceLine({ price: slPx, color: '#f6465d', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' }),
+          candleSeries.createPriceLine({ price: tp1Px, color: '#f59e0b', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP1' }),
+          candleSeries.createPriceLine({ price: tp2Px, color: '#0ecb81', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: 'TP2' })
+        );
+      }
     }
 
     if (!hasFit) {
       chart.timeScale().setVisibleLogicalRange({
         from: Math.max(0, candleData.length - 85),
-        to: candleData.length + 5
+        to: candleData.length + 12
       });
       hasFit = true;
     }
-    chart.timeScale().applyOptions({ rightOffset: 5 });
     resize();
+  }
+
+  function updateSpotTick(liveSpot) {
+    if (!Number.isFinite(liveSpot)) return;
+    cachedSpot = liveSpot;
+    if (candleSeries && lastBar) {
+      lastBar = {
+        ...lastBar,
+        close: Number(liveSpot.toFixed(2)),
+        high: Number(Math.max(lastBar.high, liveSpot).toFixed(2)),
+        low: Number(Math.min(lastBar.low, liveSpot).toFixed(2))
+      };
+      if (pendingRafId === null && typeof requestAnimationFrame === 'function') {
+        pendingRafId = requestAnimationFrame(() => {
+          pendingRafId = null;
+          if (candleSeries && lastBar) candleSeries.update(lastBar);
+        });
+      } else if (typeof requestAnimationFrame !== 'function') {
+        candleSeries.update(lastBar);
+      }
+    }
   }
 
   function updateFromQuant(quantMap, liveSpot) {
@@ -248,6 +309,8 @@ window.XAUApp.oteChart = (() => {
   function setTimeframe(tfKey) {
     if (tfKey && tfKey !== currentTf) {
       currentTf = tfKey;
+      loadedSeriesKey = null;
+      loadedOverlayKey = null;
       hasFit = false;
     }
     render();
@@ -262,5 +325,5 @@ window.XAUApp.oteChart = (() => {
     }
   }
 
-  return { updateFromQuant, setTimeframe, resize };
+  return { updateFromQuant, updateSpotTick, setTimeframe, resize };
 })();

@@ -8,16 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
-<body class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A0D] text-[#F1F5F9] flex flex-col">
+<body class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A0D] text-[#F1F5F9] flex flex-col pb-16 lg:pb-0">
 
   <!-- ========================================================= -->
   <!-- TOP COMMAND BAR (52px height)                             -->
   <!-- ========================================================= -->
-  <header class="sticky top-0 z-40 min-h-[52px] lg:h-[52px] bg-[#171A21] border-b border-[#242834] px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 whitespace-nowrap">
+  <header class="sticky top-0 z-40 min-h-[52px] lg:h-[52px] bg-[#171A21] border-b border-[#242834] px-2.5 lg:px-3 py-1.5 lg:py-1 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap no-scrollbar">
     <!-- Left: Gold Bullion Icon + XAU/USD + Spot + Timeframe Pills + Mode -->
-    <div class="flex flex-wrap lg:flex-nowrap items-center gap-2">
+    <div class="flex flex-nowrap items-center gap-2 shrink-0">
       <div class="flex items-center gap-2 pr-2.5 border-r border-[#242834]">
         <!-- Custom Gold Bullion SVG Icon -->
         <svg class="w-5 h-5 text-[#D4AF37] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -32,21 +32,21 @@
 
       <!-- Segmented Timeframe Pill Switcher -->
       <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="interval-switcher">
-        <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">15M</button>
-        <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
-        <button data-interval="240" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
-        <button data-interval="D" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
+        <button data-interval="15" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">15M</button>
+        <button data-interval="60" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
+        <button data-interval="240" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
+        <button data-interval="D" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
       </div>
 
       <!-- Chart View Switcher (TV vs OTE + Order Flow) -->
       <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-view-switcher">
-        <button data-chart-view="tv" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
-        <button data-chart-view="ote" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
+        <button data-chart-view="tv" class="chart-view-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
+        <button data-chart-view="ote" class="chart-view-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
       </div>
     </div>
 
     <!-- Center: Compact Market Session Progress Bar (ASIA | LONDON | NEW YORK) + UTC Clock -->
-    <div id="session-indicator" class="hidden xl:flex items-center gap-2.5 px-2.5 py-1 rounded bg-[#090A0D] border border-[#242834] text-[10px]">
+    <div id="session-indicator" class="flex shrink-0 items-center gap-2.5 px-2.5 py-1 rounded bg-[#090A0D] border border-[#242834] text-[10px]">
       <div class="flex items-center gap-1.5">
         <span id="session-dot" class="w-2 h-2 rounded-full bg-[#14B8A6]"></span>
         <span id="session-name" class="font-bold text-[#F1F5F9] tracking-wider uppercase">LOADING...</span>
@@ -65,26 +65,26 @@
     </div>
 
     <!-- Right: Strict A+ Toggle Pill + Mute + AUTO SCAN + Test Alert + Run -->
-    <div class="flex items-center gap-1.5">
-      <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-[#090A0D] border border-[#242834] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <label class="flex items-center gap-1.5 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#090A0D] border border-[#242834] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
         <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#D4AF37] cursor-pointer rounded" />
-        <span class="text-[11px] font-semibold text-[#D4AF37]">Strict A+</span>
+        <span class="text-xs lg:text-[11px] font-semibold text-[#D4AF37]">Strict A+</span>
       </label>
 
-      <button id="alert-mute-btn" type="button" class="px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-[10px] font-mono-num font-bold transition-colors" title="Mute / Unmute Entry Alert Chime">
+      <button id="alert-mute-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-xs lg:text-[10px] font-mono-num font-bold transition-colors" title="Mute / Unmute Entry Alert Chime">
         🔊
       </button>
 
-      <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
+      <button id="auto-run-toggle-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-xs lg:text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
         <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
         <span id="auto-run-label">AUTO SCAN: ON (15s)</span>
       </button>
 
-      <button id="test-entry-alert-btn" type="button" class="px-2 py-1 rounded bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 text-[#14B8A6] border border-[#14B8A6]/40 text-[10px] font-mono-num font-bold uppercase transition-colors" title="Preview live entry alert sound, banner, card & log">
+      <button id="test-entry-alert-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 text-[#14B8A6] border border-[#14B8A6]/40 text-xs lg:text-[10px] font-mono-num font-bold uppercase transition-colors" title="Preview live entry alert sound, banner, card & log">
         Test Entry Alert
       </button>
 
-      <button id="auto-analyze-btn" type="button" class="px-3 py-1 rounded bg-[#D4AF37] hover:bg-[#C5A028] disabled:opacity-60 disabled:cursor-wait text-[#090A0D] text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+      <button id="auto-analyze-btn" type="button" class="min-h-[36px] lg:min-h-0 px-3 py-1 rounded bg-[#D4AF37] hover:bg-[#C5A028] disabled:opacity-60 disabled:cursor-wait text-[#090A0D] text-xs lg:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
         RUN AI ANALYSIS
       </button>
     </div>
@@ -128,23 +128,23 @@
       <div class="flex-1 flex flex-col lg:flex-row border-b border-[#242834] min-w-0 min-h-0">
 
         <!-- ZONE 2: CENTER CHART STAGE (70% width) -->
-        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 flex-1 min-h-[380px] lg:min-h-0 h-full bg-[#000000] relative flex flex-col overflow-hidden">
-          <!-- Floating OTE + Order Flow Status Overlay -->
-          <div id="ote-status-overlay" style="transform: translateZ(0);" class="absolute top-3 left-14 z-40 pointer-events-none flex flex-wrap items-center gap-2 text-[10px] font-mono-num bg-[#090A0D]/90 px-2.5 py-1 rounded border border-[#242834]">
-            <span id="ote-badge-signal" class="px-1.5 py-0.5 rounded font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40">WAIT</span>
-            <span id="ote-badge-zone" class="text-[#94A3B8]">Waiting for OTE Pullback</span>
-            <span id="ote-badge-flow" class="text-[#14B8A6]">Buy --% / Sell --% • Δ --</span>
+        <section id="chart-workspace" class="w-full lg:w-[70%] min-w-0 h-[52dvh] min-h-[340px] lg:h-full lg:min-h-0 lg:flex-1 bg-[#000000] relative flex flex-col overflow-hidden">
+          <!-- Floating OTE + Order Flow Status Overlay (docked above chart on mobile, floating on md+) -->
+          <div id="ote-status-overlay" style="transform: translateZ(0);" class="static md:absolute md:top-3 md:left-14 z-40 pointer-events-none w-full md:w-auto grid grid-cols-2 md:flex md:flex-wrap items-center gap-1.5 md:gap-2 text-[10px] font-mono-num bg-[#090A0D]/95 px-2.5 py-1.5 md:py-1 border-b md:border border-[#242834] md:rounded shrink-0">
+            <span id="ote-badge-signal" class="px-1.5 py-0.5 rounded font-bold bg-[#171A21] text-[#D4AF37] border border-[#D4AF37]/40 truncate">WAIT</span>
+            <span id="ote-badge-zone" class="text-[#94A3B8] truncate text-right md:text-left">Waiting for OTE Pullback</span>
+            <span id="ote-badge-flow" class="col-span-2 md:col-span-1 text-[#14B8A6] truncate">Buy --% / Sell --% • Δ --</span>
           </div>
 
           <!-- TradingView Advanced Chart Widget -->
           <div id="tv_chart_container" class="relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
 
           <!-- OTE Zone + Order Flow Lightweight Charts Canvas -->
-          <div id="ote_chart_container" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
+          <div id="ote_chart_container" style="will-change: transform; touch-action: pan-x pan-y pinch-zoom;" class="hidden relative z-0 flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-[#000000]"></div>
         </section>
 
         <!-- ZONE 3: RIGHT EXECUTION & TELEMETRY PANEL (30% width) -->
-        <aside class="w-full lg:w-[30%] min-w-0 bg-[#12141A] border-t lg:border-t-0 lg:border-l border-[#242834] p-3 flex flex-col gap-2.5 lg:h-full lg:overflow-y-auto">
+        <aside id="panel-signal-analysis" class="w-full lg:w-[30%] min-w-0 bg-[#12141A] border-t lg:border-t-0 lg:border-l border-[#242834] p-3 flex flex-col gap-2.5 lg:h-full lg:overflow-y-auto">
           <!-- Feed Status -->
           <div class="flex items-center justify-between text-[10px] font-mono-num text-[#64748B] border-b border-[#242834] pb-1.5">
             <span id="live-feed-source" class="truncate max-w-[200px]">Feed: XAU/USD Spot</span>
@@ -458,8 +458,24 @@
     </div>
   </div>
 
+  <!-- Mobile Sticky Bottom Quick-Jump Bar (< 1024px) -->
+  <nav id="mobile-quick-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#171A21]/95 backdrop-blur border-t border-[#242834] grid grid-cols-4 h-14 px-1">
+    <button type="button" data-mobile-jump="chart" class="mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#D4AF37]">
+      <span>Chart</span>
+    </button>
+    <button type="button" data-mobile-jump="signal" class="mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#94A3B8]">
+      <span>Signal</span>
+    </button>
+    <button type="button" data-mobile-jump="orderbook" class="mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#94A3B8]">
+      <span>Order Book</span>
+    </button>
+    <button type="button" data-mobile-jump="ema" class="mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#94A3B8]">
+      <span>EMA Matrix</span>
+    </button>
+  </nav>
+
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-16 lg:bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- TradingView Advanced Chart & Lightweight Charts Scripts -->
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
@@ -470,10 +486,10 @@
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=24"></script>
-  <script src="js/oteChart.js?v=2"></script>
+  <script src="js/oteChart.js?v=4"></script>
   <script src="js/analyzer.js?v=27"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=5"></script>
-  <script src="js/app.js?v=28"></script>
+  <script src="js/app.js?v=29"></script>
 </body>
 </html>

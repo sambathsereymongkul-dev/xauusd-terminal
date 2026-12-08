@@ -31,6 +31,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Hide scrollbars on horizontally scrollable mobile bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

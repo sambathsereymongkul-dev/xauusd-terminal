@@ -817,6 +817,7 @@ window.XAUApp.analyzer = (() => {
 
       const livePrice = spotRes.price;
       updateTrackedTrade(livePrice);
+      window.XAUApp.oteChart?.updateSpotTick?.(livePrice);
 
       if (window.XAUApp.levels?.syncFromLivePrice) {
         window.XAUApp.levels.syncFromLivePrice(livePrice);

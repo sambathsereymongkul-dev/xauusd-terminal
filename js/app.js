@@ -173,7 +173,30 @@ window.XAUApp.chart = (() => {
     });
   }
 
-  return { init: () => { init(); initDrawerAndRail(); } };
+  function initMobileNav() {
+    document.querySelectorAll('.mobile-jump-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.mobileJump;
+        document.querySelectorAll('.mobile-jump-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#D4AF37]'
+            : 'mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#94A3B8]';
+        });
+
+        if (target === 'chart') {
+          document.getElementById('chart-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (target === 'signal') {
+          document.getElementById('panel-signal-analysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (target === 'orderbook' || target === 'ema') {
+          const drawerTabBtn = document.querySelector(`.drawer-tab-btn[data-drawer-tab="${target}"]`);
+          drawerTabBtn?.click();
+          document.getElementById('bottom-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  }
+
+  return { init: () => { init(); initDrawerAndRail(); initMobileNav(); } };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
