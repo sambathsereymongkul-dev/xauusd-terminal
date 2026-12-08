@@ -196,6 +196,9 @@
 
           <!-- Bookmap-Style 60fps Order Flow Heatmap Canvas -->
           <div id="heatmap_chart_container" class="hidden relative z-0 flex-1 min-w-0 min-h-[380px] lg:min-h-0 h-full w-full overflow-hidden bg-[#05080f]">
+            <div id="bookmap-status-pill" class="absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#F59E0B] border border-[#F59E0B]/40 pointer-events-none">
+              ● SYNCING REST + @depth@100ms...
+            </div>
             <canvas id="bookmap-heatmap-canvas" class="block w-full h-full"></canvas>
           </div>
         </section>
@@ -525,7 +528,7 @@
   <script src="js/analyzer.js?v=38"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=8"></script>
-  <script src="js/bookmapHeatmap.js?v=1"></script>
-  <script src="js/app.js?v=34"></script>
+  <script src="js/bookmapHeatmap.js?v=2"></script>
+  <script src="js/app.js?v=36"></script>
 </body>
 </html>

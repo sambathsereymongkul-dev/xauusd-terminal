@@ -3,7 +3,10 @@ window.XAUApp = window.XAUApp || {};
 window.XAUApp.bookmapHeatmap = (() => {
   const MAX_COLS = 240;
   const SNAPSHOT_MS = 250;
-  const DEPTH_WS_URL = 'wss://stream.binance.com:9443/ws/paxgusdt@depth20@100ms';
+  const BUCKET_STEP = 0.5;
+  const HALF_RANGE = 15.0;
+  const REST_DEPTH_URL = 'https://api.binance.com/api/v3/depth?symbol=PAXGUSDT&limit=1000';
+  const DEPTH_WS_URL = 'wss://stream.binance.com:9443/ws/paxgusdt@depth@100ms';
   const TRADE_WS_URL = 'wss://stream.binance.com:9443/ws/paxgusdt@aggTrade';
 
   let canvas = null;
@@ -14,95 +17,230 @@ window.XAUApp.bookmapHeatmap = (() => {
   let depthWs = null;
   let tradeWs = null;
   let isActive = false;
+  let streamSynced = false;
 
   let width = 800;
   let height = 520;
   let dpr = 1;
 
-  // Rolling 240-column ring buffer + latest DOM
+  // True REST + @depth@100ms Order Book Maps
+  const bidsMap = new Map();
+  const asksMap = new Map();
+  let lastUpdateId = 0;
+  const depthBuffer = [];
+
+  // Rolling 240-column ring buffer
   const columns = [];
-  let latestAsks = [];
-  let latestBids = [];
   let latestBestBid = null;
   let latestBestAsk = null;
+  let latestBidBuckets = [];
+  let latestAskBuckets = [];
+  let totalBidLiquidity = 0;
+  let totalAskLiquidity = 0;
   let pendingBuyVol = 0;
   let pendingSellVol = 0;
   let pendingTradePrice = null;
 
-  // Crosshair state
   let pointer = { active: false, x: 0, y: 0 };
+
+  function toBucket(price) {
+    return Number((Math.round(price / BUCKET_STEP) * BUCKET_STEP).toFixed(2));
+  }
 
   function thermalColor(norm) {
     const t = Math.max(0, Math.min(1, norm));
-    if (t < 0.05) return 'rgba(7, 25, 45, 0.35)';
+    if (t < 0.05) return 'rgba(7, 25, 45, 0.40)';
     if (t < 0.35) {
       const k = (t - 0.05) / 0.3;
-      const r = Math.round(7 * (1 - k));
-      const g = Math.round(25 + k * (102 - 25));
-      const b = Math.round(45 + k * (178 - 45));
+      const r = 0;
+      const g = Math.round(25 + k * (136 - 25));
+      const b = Math.round(45 + k * (204 - 45));
       return `rgb(${r},${g},${b})`;
     }
     if (t < 0.65) {
       const k = (t - 0.35) / 0.3;
-      const r = Math.round(k * 255);
-      const g = Math.round(102 + k * (153 - 102));
-      const b = Math.round(178 * (1 - k));
+      const r = 0;
+      const g = Math.round(136 + k * (229 - 136));
+      const b = Math.round(204 + k * (255 - 204));
       return `rgb(${r},${g},${b})`;
     }
     if (t < 0.85) {
       const k = (t - 0.65) / 0.2;
-      const r = 255;
-      const g = Math.round(153 - k * (153 - 51));
-      return `rgb(${r},${g},0)`;
+      const r = Math.round(k * 255);
+      const g = Math.round(229 - k * (229 - 136));
+      const b = Math.round(255 * (1 - k));
+      return `rgb(${r},${g},${b})`;
     }
     const k = (t - 0.85) / 0.15;
-    return `rgb(255, ${Math.round(51 + k * 204)}, ${Math.round(k * 102)})`;
+    return `rgb(255, ${Math.round(136 + k * (238 - 136))}, ${Math.round(k * 85)})`;
+  }
+
+  function applyDelta(msg) {
+    if (!msg) return;
+    if (Array.isArray(msg.b)) {
+      for (let i = 0; i < msg.b.length; i++) {
+        const p = parseFloat(msg.b[i][0]);
+        const q = parseFloat(msg.b[i][1]);
+        if (!Number.isFinite(p) || !Number.isFinite(q)) continue;
+        if (q === 0) bidsMap.delete(p);
+        else bidsMap.set(p, q);
+      }
+    }
+    if (Array.isArray(msg.a)) {
+      for (let i = 0; i < msg.a.length; i++) {
+        const p = parseFloat(msg.a[i][0]);
+        const q = parseFloat(msg.a[i][1]);
+        if (!Number.isFinite(p) || !Number.isFinite(q)) continue;
+        if (q === 0) asksMap.delete(p);
+        else asksMap.set(p, q);
+      }
+    }
+  }
+
+  function updateStatusPill() {
+    const pill = document.getElementById('bookmap-status-pill');
+    if (!pill) return;
+    if (!streamSynced) {
+      pill.textContent = '● SYNCING REST + @depth@100ms...';
+      pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#F59E0B] border border-[#F59E0B]/40 pointer-events-none';
+      return;
+    }
+    pill.textContent = `● TRUE DEPTH STREAM (100ms) • Bid Liquidity: ${totalBidLiquidity.toFixed(1)} | Ask Liquidity: ${totalAskLiquidity.toFixed(1)}`;
+    pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#00e5ff] border border-[#00e5ff]/40 pointer-events-none';
   }
 
   function pushSnapshot() {
-    if (latestBestBid === null || latestBestAsk === null) return;
-    const tradePx = pendingTradePrice ?? (latestBestBid + latestBestAsk) / 2;
+    if (!streamSynced || bidsMap.size === 0 || asksMap.size === 0) return;
+
+    let bestBid = -Infinity;
+    let bidSum = 0;
+    bidsMap.forEach((q, p) => {
+      if (p > bestBid) bestBid = p;
+      bidSum += q;
+    });
+
+    let bestAsk = Infinity;
+    let askSum = 0;
+    asksMap.forEach((q, p) => {
+      if (p < bestAsk) bestAsk = p;
+      askSum += q;
+    });
+
+    if (!Number.isFinite(bestBid) || !Number.isFinite(bestAsk)) return;
+    latestBestBid = bestBid;
+    latestBestAsk = bestAsk;
+    totalBidLiquidity = bidSum;
+    totalAskLiquidity = askSum;
+
+    const mid = (bestBid + bestAsk) / 2;
+    const minVisible = mid - HALF_RANGE;
+    const maxVisible = mid + HALF_RANGE;
+
+    const bidBucketMap = new Map();
+    bidsMap.forEach((q, p) => {
+      if (p < minVisible || p > maxVisible) return;
+      const b = toBucket(p);
+      bidBucketMap.set(b, (bidBucketMap.get(b) || 0) + q);
+    });
+
+    const askBucketMap = new Map();
+    asksMap.forEach((q, p) => {
+      if (p < minVisible || p > maxVisible) return;
+      const b = toBucket(p);
+      askBucketMap.set(b, (askBucketMap.get(b) || 0) + q);
+    });
+
+    latestBidBuckets = Array.from(bidBucketMap.entries()).sort((a, b) => b[0] - a[0]);
+    latestAskBuckets = Array.from(askBucketMap.entries()).sort((a, b) => a[0] - b[0]);
+
+    const tradePx = pendingTradePrice ?? mid;
     columns.push({
       ts: Date.now(),
-      bestBid: latestBestBid,
-      bestAsk: latestBestAsk,
-      asks: latestAsks.slice(0, 20),
-      bids: latestBids.slice(0, 20),
+      bestBid,
+      bestAsk,
+      bids: latestBidBuckets,
+      asks: latestAskBuckets,
       buyVol: pendingBuyVol,
       sellVol: pendingSellVol,
       tradePrice: tradePx
     });
     if (columns.length > MAX_COLS) columns.shift();
+
     pendingBuyVol = 0;
     pendingSellVol = 0;
     pendingTradePrice = null;
+    updateStatusPill();
+  }
+
+  async function syncRestSnapshot() {
+    streamSynced = false;
+    updateStatusPill();
+    try {
+      const res = await fetch(REST_DEPTH_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const snap = await res.json();
+      if (!snap || !Array.isArray(snap.bids) || !Array.isArray(snap.asks)) {
+        throw new Error('Malformed depth snapshot');
+      }
+      bidsMap.clear();
+      asksMap.clear();
+      lastUpdateId = Number(snap.lastUpdateId) || 0;
+
+      snap.bids.forEach(([pStr, qStr]) => {
+        const p = parseFloat(pStr);
+        const q = parseFloat(qStr);
+        if (Number.isFinite(p) && Number.isFinite(q) && q > 0) bidsMap.set(p, q);
+      });
+      snap.asks.forEach(([pStr, qStr]) => {
+        const p = parseFloat(pStr);
+        const q = parseFloat(qStr);
+        if (Number.isFinite(p) && Number.isFinite(q) && q > 0) asksMap.set(p, q);
+      });
+
+      while (depthBuffer.length > 0) {
+        const ev = depthBuffer.shift();
+        if (ev && Number(ev.u) >= lastUpdateId) {
+          applyDelta(ev);
+          lastUpdateId = Number(ev.u);
+        }
+      }
+
+      streamSynced = true;
+      pushSnapshot();
+    } catch (err) {
+      const pill = document.getElementById('bookmap-status-pill');
+      if (pill) {
+        pill.textContent = `● DEPTH SYNC ERROR (${err?.message || 'Network'})`;
+        pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#f23645] border border-[#f23645]/40 pointer-events-none';
+      }
+    }
   }
 
   function connectStreams() {
     if (typeof WebSocket === 'undefined') return;
+
     if (!depthWs || depthWs.readyState > 1) {
       try {
         depthWs = new WebSocket(DEPTH_WS_URL);
+        depthWs.onopen = () => {
+          syncRestSnapshot();
+        };
         depthWs.onmessage = (evt) => {
           try {
             const msg = JSON.parse(evt.data);
-            if (!Array.isArray(msg?.bids) || !Array.isArray(msg?.asks)) return;
-            const bids = msg.bids
-              .map(([p, q]) => [parseFloat(p), parseFloat(q)])
-              .filter(([p, q]) => Number.isFinite(p) && Number.isFinite(q) && q > 0);
-            const asks = msg.asks
-              .map(([p, q]) => [parseFloat(p), parseFloat(q)])
-              .filter(([p, q]) => Number.isFinite(p) && Number.isFinite(q) && q > 0);
-            if (!bids.length || !asks.length) return;
-            latestBids = bids;
-            latestAsks = asks;
-            latestBestBid = bids[0][0];
-            latestBestAsk = asks[0][0];
-            if (columns.length === 0) pushSnapshot();
+            if (!streamSynced) {
+              depthBuffer.push(msg);
+              return;
+            }
+            if (Number(msg.u) > lastUpdateId) {
+              applyDelta(msg);
+              lastUpdateId = Number(msg.u);
+            }
           } catch (_) {}
         };
         depthWs.onclose = () => {
           depthWs = null;
+          streamSynced = false;
           if (isActive) setTimeout(connectStreams, 2500);
         };
       } catch (_) {}
@@ -147,6 +285,7 @@ window.XAUApp.bookmapHeatmap = (() => {
       try { tradeWs.close(); } catch (_) {}
       tradeWs = null;
     }
+    streamSynced = false;
   }
 
   function drawFrame() {
@@ -155,8 +294,6 @@ window.XAUApp.bookmapHeatmap = (() => {
 
     ctx.save();
     ctx.scale(dpr, dpr);
-
-    // Background #05080f
     ctx.fillStyle = '#05080f';
     ctx.fillRect(0, 0, width, height);
 
@@ -169,40 +306,31 @@ window.XAUApp.bookmapHeatmap = (() => {
       ctx.fillStyle = '#64748B';
       ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('Connecting to live PAXGUSDT Depth20 + @aggTrade stream...', width / 2, height / 2);
+      ctx.fillText('Syncing full REST order book + @depth@100ms...', width / 2, height / 2);
       ctx.restore();
       return;
     }
 
-    // Compute dynamic Y-axis range across visible depth + recent columns
-    let minP = Infinity;
-    let maxP = -Infinity;
-    let maxResting = 1e-6;
-    const recentCols = columns.slice(-MAX_COLS);
-    recentCols.forEach((col) => {
-      if (col.bestBid < minP) minP = col.bestBid;
-      if (col.bestAsk > maxP) maxP = col.bestAsk;
-      col.bids.forEach(([p, q]) => {
-        if (p < minP) minP = p;
-        if (q > maxResting) maxResting = q;
-      });
-      col.asks.forEach(([p, q]) => {
-        if (p > maxP) maxP = p;
-        if (q > maxResting) maxResting = q;
-      });
-    });
-
     const mid = (latestBestBid + latestBestAsk) / 2;
-    const rawSpan = Math.max(0.8, maxP - minP);
-    minP -= rawSpan * 0.08;
-    maxP += rawSpan * 0.08;
+    const minP = mid - HALF_RANGE;
+    const maxP = mid + HALF_RANGE;
     const span = maxP - minP;
     const priceToY = (p) => plotH - ((p - minP) / span) * plotH;
     const yToPrice = (y) => minP + ((plotH - y) / plotH) * span;
 
+    const recentCols = columns.slice(-MAX_COLS);
+    const allQtys = [];
+    for (let i = 0; i < recentCols.length; i++) {
+      const c = recentCols[i];
+      for (let j = 0; j < c.bids.length; j++) allQtys.push(c.bids[j][1]);
+      for (let j = 0; j < c.asks.length; j++) allQtys.push(c.asks[j][1]);
+    }
+    allQtys.sort((a, b) => a - b);
+    const p95 = allQtys.length > 0 ? Math.max(1e-6, allQtys[Math.floor(allQtys.length * 0.95)]) : 1;
+
     const colW = plotW / MAX_COLS;
     const startX = plotW - recentCols.length * colW;
-    const stripH = Math.max(3, Math.min(12, plotH / 38));
+    const stripH = Math.max(3, (BUCKET_STEP / span) * plotH);
 
     // Subtle grid
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
@@ -216,24 +344,25 @@ window.XAUApp.bookmapHeatmap = (() => {
       ctx.stroke();
     }
 
-    // LAYER 1: Liquidity Heatmap Strips
+    // LAYER 1: Fixed $0.50 Bucket Liquidity Heatmap Strips (p95 thermal ramp)
     for (let i = 0; i < recentCols.length; i++) {
       const col = recentCols[i];
       const cx = startX + i * colW;
-      const drawStrip = (levels) => {
-        for (let j = 0; j < levels.length; j++) {
-          const [p, q] = levels[j];
-          const py = priceToY(p);
-          const norm = Math.sqrt(q / maxResting);
-          ctx.fillStyle = thermalColor(norm);
-          ctx.fillRect(cx, py - stripH * 0.5, Math.ceil(colW) + 0.5, stripH);
-        }
-      };
-      drawStrip(col.bids);
-      drawStrip(col.asks);
+      for (let j = 0; j < col.bids.length; j++) {
+        const [p, q] = col.bids[j];
+        const py = priceToY(p);
+        ctx.fillStyle = thermalColor(Math.min(1, q / p95));
+        ctx.fillRect(cx, py - stripH * 0.5, Math.ceil(colW) + 0.5, stripH);
+      }
+      for (let j = 0; j < col.asks.length; j++) {
+        const [p, q] = col.asks[j];
+        const py = priceToY(p);
+        ctx.fillStyle = thermalColor(Math.min(1, q / p95));
+        ctx.fillRect(cx, py - stripH * 0.5, Math.ceil(colW) + 0.5, stripH);
+      }
     }
 
-    // LAYER 2: Stepped Best Bid (Green) & Best Ask (Red) Lines
+    // LAYER 2: Stepped Best Bid / Best Ask Line
     const drawStepped = (key, color) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
@@ -253,7 +382,7 @@ window.XAUApp.bookmapHeatmap = (() => {
     drawStepped('bestBid', '#00c875');
     drawStepped('bestAsk', '#f23645');
 
-    // LAYER 3: 3D-Shaded Pie-Chart Volume Bubbles
+    // LAYER 3: 3D-Shaded Pie-Chart Volume Bubbles (@aggTrade)
     for (let i = 0; i < recentCols.length; i++) {
       const col = recentCols[i];
       const total = col.buyVol + col.sellVol;
@@ -264,7 +393,6 @@ window.XAUApp.bookmapHeatmap = (() => {
       const buyAngle = (col.buyVol / total) * Math.PI * 2;
       const startAng = -Math.PI / 2;
 
-      // Buy Slice (#00c875)
       if (col.buyVol > 0) {
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -273,7 +401,6 @@ window.XAUApp.bookmapHeatmap = (() => {
         ctx.fillStyle = '#00c875';
         ctx.fill();
       }
-      // Sell Slice (#f23645)
       if (col.sellVol > 0) {
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -283,7 +410,6 @@ window.XAUApp.bookmapHeatmap = (() => {
         ctx.fill();
       }
 
-      // 3D Radial Highlight + Dark Border
       const grad = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, 1, cx, cy, radius);
       grad.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
       grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.04)');
@@ -297,7 +423,7 @@ window.XAUApp.bookmapHeatmap = (() => {
       ctx.stroke();
     }
 
-    // LAYER 4: Right-Side Live DOM Histogram (70px) & Price Axis (66px)
+    // LAYER 4: Right-Side Live DOM Histogram & Price Axis
     const domX = plotW;
     ctx.fillStyle = '#070b14';
     ctx.fillRect(domX, 0, domW + axisW, plotH);
@@ -311,34 +437,31 @@ window.XAUApp.bookmapHeatmap = (() => {
 
     const domMax = Math.max(
       1e-6,
-      ...latestAsks.map((x) => x[1]),
-      ...latestBids.map((x) => x[1])
+      ...latestAskBuckets.map((x) => x[1]),
+      ...latestBidBuckets.map((x) => x[1])
     );
-    const barH = Math.max(3, Math.min(10, plotH / 34));
-    latestAsks.forEach(([p, q]) => {
+    const barH = Math.max(3, stripH * 0.85);
+    latestAskBuckets.forEach(([p, q]) => {
       const bw = Math.min(domW - 4, (q / domMax) * (domW - 4));
       const py = priceToY(p);
-      ctx.fillStyle = 'rgba(242, 54, 69, 0.78)';
+      ctx.fillStyle = 'rgba(242, 54, 69, 0.82)';
       ctx.fillRect(domX + 2, py - barH * 0.5, bw, barH);
     });
-    latestBids.forEach(([p, q]) => {
+    latestBidBuckets.forEach(([p, q]) => {
       const bw = Math.min(domW - 4, (q / domMax) * (domW - 4));
       const py = priceToY(p);
-      ctx.fillStyle = 'rgba(0, 200, 117, 0.78)';
+      ctx.fillStyle = 'rgba(0, 200, 117, 0.82)';
       ctx.fillRect(domX + 2, py - barH * 0.5, bw, barH);
     });
 
-    // Price Axis Ticks
     ctx.fillStyle = '#848e9c';
     ctx.font = '10px "IBM Plex Mono", monospace';
     ctx.textAlign = 'left';
     for (let i = 1; i < gridSteps; i++) {
       const gy = (plotH / gridSteps) * i;
-      const gp = yToPrice(gy);
-      ctx.fillText(gp.toFixed(2), domX + domW + 6, gy + 3);
+      ctx.fillText(yToPrice(gy).toFixed(2), domX + domW + 6, gy + 3);
     }
 
-    // Glowing Current Price Tag
     const spotY = priceToY(mid);
     ctx.fillStyle = '#D4AF37';
     ctx.fillRect(domX + domW + 1, spotY - 9, axisW - 2, 18);
@@ -360,10 +483,7 @@ window.XAUApp.bookmapHeatmap = (() => {
       ctx.stroke();
       ctx.restore();
 
-      const colIdx = Math.min(
-        recentCols.length - 1,
-        Math.max(0, Math.floor((pointer.x - startX) / colW))
-      );
+      const colIdx = Math.min(recentCols.length - 1, Math.max(0, Math.floor((pointer.x - startX) / colW)));
       const hoverCol = recentCols[colIdx];
       const hoverPx = yToPrice(pointer.y);
       const tStr = hoverCol ? new Date(hoverCol.ts).toISOString().slice(11, 19) + 'Z' : '--';

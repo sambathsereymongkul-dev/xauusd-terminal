@@ -132,6 +132,7 @@ window.XAUApp.chart = (() => {
   function setChartView(view) {
     const tvWrap = document.getElementById('tv_chart_container');
     const hmWrap = document.getElementById('heatmap_chart_container');
+    const oteOverlay = document.getElementById('ote-status-overlay');
     document.querySelectorAll('.chart-view-btn').forEach((btn) => {
       const active = btn.dataset.chartView === view;
       btn.className = active
@@ -146,12 +147,14 @@ window.XAUApp.chart = (() => {
     });
     if (view === 'heatmap') {
       tvWrap?.classList.add('hidden');
+      if (oteOverlay) oteOverlay.style.display = 'none';
       hmWrap?.classList.remove('hidden');
       window.XAUApp.bookmapHeatmap?.setActive?.(true);
     } else {
       window.XAUApp.bookmapHeatmap?.setActive?.(false);
       hmWrap?.classList.add('hidden');
       tvWrap?.classList.remove('hidden');
+      if (oteOverlay) oteOverlay.style.display = '';
     }
   }
 
