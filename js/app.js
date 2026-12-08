@@ -129,7 +129,40 @@ window.XAUApp.chart = (() => {
     window.XAUApp.analyzer?.setTimeframe?.(tfKey);
   }
 
+  function setChartView(view) {
+    const tvWrap = document.getElementById('tv_chart_container');
+    const hmWrap = document.getElementById('heatmap_chart_container');
+    document.querySelectorAll('.chart-view-btn').forEach((btn) => {
+      const active = btn.dataset.chartView === view;
+      btn.className = active
+        ? 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors'
+        : 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
+    });
+    document.querySelectorAll('.mobile-view-btn').forEach((btn) => {
+      const active = btn.dataset.chartView === view;
+      btn.className = active
+        ? 'mobile-view-btn min-h-[36px] text-xs font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40'
+        : 'mobile-view-btn min-h-[36px] text-xs font-bold rounded text-[#64748B] border border-transparent';
+    });
+    if (view === 'heatmap') {
+      tvWrap?.classList.add('hidden');
+      hmWrap?.classList.remove('hidden');
+      window.XAUApp.bookmapHeatmap?.setActive?.(true);
+    } else {
+      window.XAUApp.bookmapHeatmap?.setActive?.(false);
+      hmWrap?.classList.add('hidden');
+      tvWrap?.classList.remove('hidden');
+    }
+  }
+
   function init() {
+    document.querySelectorAll('.chart-view-btn, .mobile-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setChartView(btn.dataset.chartView);
+        if (btn.classList.contains('mobile-view-btn')) setMenuOpen(false);
+      });
+    });
+
     document.querySelectorAll('#interval-switcher .interval-btn, #mobile-interval-switcher .mobile-interval-btn').forEach((btn) => {
       btn.addEventListener('click', () => selectInterval(btn.dataset.interval));
     });
