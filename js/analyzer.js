@@ -21,13 +21,38 @@ window.XAUApp.analyzer = (() => {
   const lastAlertedCandleMap = {};
   let lastTvWebhookKey = null;
 
-  let aggBuyVol = 0;
-  let aggSellVol = 0;
-  let aggWindowStart = Date.now();
+  let barBuyVol = 0;
+  let barSellVol = 0;
+  let sessionBuyVol = 0;
+  let sessionSellVol = 0;
+  let currentBarBucketMs = null;
+  let deltaMode = 'bar'; // 'bar' | 'cvd'
   let lastPaxgPx = null;
   let spotBasisOffset = null;
   let aggWs = null;
   let tvWebhookTimer = null;
+
+  const TF_MS_MAP = {
+    '15M': 15 * 60 * 1000,
+    '1H': 60 * 60 * 1000,
+    '4H': 4 * 60 * 60 * 1000,
+    '1D': 24 * 60 * 60 * 1000
+  };
+
+  function getActiveBarBucketMs(nowMs = Date.now()) {
+    const tfKey = activeTfTab !== 'ALL' ? activeTfTab : activeEmaTf;
+    const step = TF_MS_MAP[tfKey] || TF_MS_MAP['15M'];
+    return Math.floor(nowMs / step) * step;
+  }
+
+  function syncBarBucket(nowMs = Date.now()) {
+    const b = getActiveBarBucketMs(nowMs);
+    if (currentBarBucketMs !== b) {
+      currentBarBucketMs = b;
+      barBuyVol = 0;
+      barSellVol = 0;
+    }
+  }
 
   async function pollTvWebhook() {
     if (typeof window === 'undefined' || !window.location?.protocol?.startsWith('http')) return;
@@ -810,17 +835,7 @@ window.XAUApp.analyzer = (() => {
       zoneEl.textContent = q.ote.statusText;
       zoneEl.className = q.ote.inOte ? 'text-[#D4AF37] font-semibold' : 'text-[#94A3B8]';
     }
-    if (flowEl && q.orderFlow) {
-      const of = q.orderFlow;
-      const sign = of.netDelta >= 0 ? '+' : '';
-      flowEl.textContent = `Buy ${of.buyPct.toFixed(1)}% / Sell ${of.sellPct.toFixed(1)}% • Δ ${sign}${of.netDelta.toFixed(1)}${of.volumeSpike ? ` • ${of.volumeRatio}x VOL` : ''}`;
-      flowEl.className = of.netDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]';
-      const mobDelta = document.getElementById('mobile-delta-badge');
-      if (mobDelta) {
-        mobDelta.textContent = `• Δ ${sign}${of.netDelta.toFixed(1)}`;
-        mobDelta.className = of.netDelta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
-      }
-    }
+    updateLiveDeltaDisplay();
   }
 
   function updateDeltaBar(quantMap) {
@@ -1492,22 +1507,39 @@ window.XAUApp.analyzer = (() => {
   }
 
   function updateLiveDeltaDisplay() {
+    syncBarBucket(Date.now());
     const flowEl = document.getElementById('ote-badge-flow');
     const mobDelta = document.getElementById('mobile-delta-badge');
-    const tot = aggBuyVol + aggSellVol;
-    if (tot <= 0) return;
 
-    const buyPct = (aggBuyVol / tot) * 100;
-    const sellPct = 100 - buyPct;
-    const delta = aggBuyVol - aggSellVol;
-    const sign = delta >= 0 ? '+' : '';
+    const buyVol = deltaMode === 'cvd' ? sessionBuyVol : barBuyVol;
+    const sellVol = deltaMode === 'cvd' ? sessionSellVol : barSellVol;
+    const total = buyVol + sellVol;
+    const delta = buyVol - sellVol;
+    const buyPct = total > 0 ? (buyVol / total) * 100 : 50;
+    const sellPct = total > 0 ? (sellVol / total) * 100 : 50;
+
+    const sign = delta > 0 ? '+' : '';
+    const prefix = deltaMode === 'cvd' ? 'Real OF (CVD)' : 'Real OF';
+    const text = `${prefix}: Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${delta.toFixed(2)}`;
+    const colorClass =
+      total === 0 || delta === 0
+        ? 'col-span-2 md:col-span-1 text-[#94A3B8] truncate pointer-events-auto cursor-pointer'
+        : delta > 0
+        ? 'col-span-2 md:col-span-1 text-[#10B981] truncate pointer-events-auto cursor-pointer'
+        : 'col-span-2 md:col-span-1 text-[#EF4444] truncate pointer-events-auto cursor-pointer';
+
     if (flowEl) {
-      flowEl.textContent = `Buy ${buyPct.toFixed(1)}% / Sell ${sellPct.toFixed(1)}% • Δ ${sign}${delta.toFixed(1)}`;
-      flowEl.className = delta >= 0 ? 'col-span-2 md:col-span-1 text-[#10B981] truncate' : 'col-span-2 md:col-span-1 text-[#EF4444] truncate';
+      flowEl.textContent = text;
+      flowEl.className = colorClass;
     }
     if (mobDelta) {
-      mobDelta.textContent = `• Δ ${sign}${delta.toFixed(1)}`;
-      mobDelta.className = delta >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold';
+      mobDelta.textContent = `• Δ ${sign}${delta.toFixed(2)}`;
+      mobDelta.className =
+        total === 0 || delta === 0
+          ? 'text-[#94A3B8] font-bold cursor-pointer'
+          : delta > 0
+          ? 'text-[#10B981] font-bold cursor-pointer'
+          : 'text-[#EF4444] font-bold cursor-pointer';
     }
   }
 
@@ -1525,14 +1557,17 @@ window.XAUApp.analyzer = (() => {
           if (!Number.isFinite(px) || px <= 0) return;
           lastPaxgPx = px;
 
-          if (Date.now() - aggWindowStart > 120000) {
-            aggBuyVol *= 0.5;
-            aggSellVol *= 0.5;
-            aggWindowStart = Date.now();
-          }
+          const tradeTs = Number.isFinite(Number(msg?.T)) ? Number(msg.T) : Date.now();
+          syncBarBucket(tradeTs);
+
           if (Number.isFinite(qty) && qty > 0) {
-            if (msg.m === false) aggBuyVol += qty * 100;
-            else aggSellVol += qty * 100;
+            if (msg.m === false) {
+              barBuyVol += qty;
+              sessionBuyVol += qty;
+            } else if (msg.m === true) {
+              barSellVol += qty;
+              sessionSellVol += qty;
+            }
           }
 
           if (spotBasisOffset === null) {
@@ -1584,6 +1619,12 @@ window.XAUApp.analyzer = (() => {
     document.getElementById('entry-alert-close')?.addEventListener('click', () => {
       document.getElementById('entry-alert-banner')?.classList.add('hidden');
     });
+    const toggleDeltaMode = () => {
+      deltaMode = deltaMode === 'bar' ? 'cvd' : 'bar';
+      updateLiveDeltaDisplay();
+    };
+    document.getElementById('ote-badge-flow')?.addEventListener('click', toggleDeltaMode);
+    document.getElementById('mobile-delta-badge')?.addEventListener('click', toggleDeltaMode);
     strictToggle?.addEventListener('change', rebuildSignalsFromLastData);
     newsToggle?.addEventListener('change', rebuildSignalsFromLastData);
     slModeSelect?.addEventListener('change', rebuildSignalsFromLastData);

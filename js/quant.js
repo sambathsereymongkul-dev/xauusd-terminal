@@ -477,22 +477,13 @@
     const lookback = closedCandles.slice(-30);
     let cvd = 0;
     const perBar = lookback.map((c) => {
-      const range = Math.max(1e-6, c.high - c.low);
       const hasRawSplit =
         Number.isFinite(c.buyVolume) &&
         Number.isFinite(c.sellVolume) &&
         c.buyVolume + c.sellVolume > 0 &&
         Math.abs(c.buyVolume - c.sellVolume) > 1e-6;
-      let buyVol, sellVol;
-      if (hasRawSplit) {
-        buyVol = c.buyVolume;
-        sellVol = c.sellVolume;
-      } else {
-        const baseVol = Number.isFinite(c.volume) && c.volume > 0 ? c.volume : range * 100;
-        const buyRatio = Math.max(0, Math.min(1, (c.close - c.low) / range));
-        buyVol = baseVol * buyRatio;
-        sellVol = baseVol * (1 - buyRatio);
-      }
+      const buyVol = hasRawSplit ? c.buyVolume : 0;
+      const sellVol = hasRawSplit ? c.sellVolume : 0;
       const total = buyVol + sellVol;
       const delta = buyVol - sellVol;
       cvd += delta;
