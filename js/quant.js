@@ -1034,35 +1034,59 @@
   }
 
   async function fetchKlines(interval, limit = 500) {
-    // Single source of truth: local /api/klines endpoint (OANDA:XAUUSD / TwelveData / Spot-Aligned fallback)
+    // 1. Try local / serverless /api/klines first
     if (typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')) {
-      let lastErr = 'Network error';
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const ctrlLocal = new AbortController();
-          const tLocal = setTimeout(() => ctrlLocal.abort(), 20000);
-          const localRes = await fetch(`/api/klines?interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(limit)}`, {
-            signal: ctrlLocal.signal,
-            cache: 'no-store'
-          });
-          clearTimeout(tLocal);
-          if (localRes.ok) {
-            const localJson = await localRes.json();
-            if (localJson?.ok && Array.isArray(localJson.candles) && localJson.candles.length > 0) {
-              return { ok: true, error: null, candles: localJson.candles, spotPrice: localJson.spotPrice, source: localJson.source || 'XAU/USD' };
-            }
-            lastErr = localJson?.error || 'Empty klines response';
-          } else {
-            lastErr = `HTTP ${localRes.status}`;
+      try {
+        const ctrlLocal = new AbortController();
+        const tLocal = setTimeout(() => ctrlLocal.abort(), 12000);
+        const localRes = await fetch(`/api/klines?interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(limit)}`, {
+          signal: ctrlLocal.signal,
+          cache: 'no-store'
+        });
+        clearTimeout(tLocal);
+        if (localRes.ok) {
+          const localJson = await localRes.json();
+          if (localJson?.ok && Array.isArray(localJson.candles) && localJson.candles.length > 0) {
+            return { ok: true, error: null, candles: localJson.candles, spotPrice: localJson.spotPrice, source: localJson.source || 'XAU/USD' };
           }
-        } catch (err) {
-          lastErr = err?.message || 'Network error';
         }
-        if (attempt === 0) await new Promise((r) => setTimeout(r, 300));
-      }
-      return { ok: false, error: lastErr, candles: [] };
+      } catch (_) {}
     }
-    return { ok: false, error: 'Backend /api/klines requires HTTP server', candles: [] };
+
+    // 2. Client-side CORS fallback (for static GitHub Pages *.github.io where /api/ returns 404)
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 12000);
+      const url = `https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(limit)}`;
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}`, candles: [] };
+      const raw = await res.json();
+      if (!Array.isArray(raw) || raw.length === 0) return { ok: false, error: 'Empty PAXGUSDT response', candles: [] };
+
+      const candles = raw
+        .map((k) => {
+          const volume = parseFloat(k[5]) || 0;
+          const buyVolume = parseFloat(k[9]) || 0;
+          const sellVolume = Math.max(0, volume - buyVolume);
+          return {
+            time: Number(k[0]),
+            open: parseFloat(k[1]),
+            high: parseFloat(k[2]),
+            low: parseFloat(k[3]),
+            close: parseFloat(k[4]),
+            volume,
+            closeTime: Number(k[6]),
+            buyVolume,
+            sellVolume
+          };
+        })
+        .filter((c) => interval === '1d' || !isWeekendMarketClosed(c.time));
+
+      return { ok: true, error: null, candles, source: 'PAXGUSDT (Static Fallback)' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Network error', candles: [] };
+    }
   }
 
   async function runMultiTimeframeQuant(liveSpot) {
@@ -1086,8 +1110,21 @@
           confluenceScore: 0
         };
       }
-      // Strictly use real unshifted historical OHLC candles (no synthetic price offset)
-      const evaluation = evaluateClosedCandles(split.closed, interval);
+      // Calibrate PAXGUSDT static fallback to live XAU/USD spot if needed
+      let candlesForEval = split.closed;
+      if (String(res.source || '').includes('PAXGUSDT') && candlesForEval.length > 0 && Number.isFinite(liveSpot)) {
+        const offset = liveSpot - candlesForEval[candlesForEval.length - 1].close;
+        if (Number.isFinite(offset) && Math.abs(offset) < 100) {
+          candlesForEval = candlesForEval.map((c) => ({
+            ...c,
+            open: Number((c.open + offset).toFixed(2)),
+            high: Number((c.high + offset).toFixed(2)),
+            low: Number((c.low + offset).toFixed(2)),
+            close: Number((c.close + offset).toFixed(2))
+          }));
+        }
+      }
+      const evaluation = evaluateClosedCandles(candlesForEval, interval);
       return {
         ...evaluation,
         formingCandle: split.forming,

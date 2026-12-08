@@ -242,9 +242,72 @@ window.XAUApp.orderbook = (() => {
     }
   }
 
+  async function fetchBinanceDepthFallback() {
+    const res = await fetch('https://api.binance.com/api/v3/depth?symbol=PAXGUSDT&limit=500', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    if (!raw || !Array.isArray(raw.asks) || !Array.isArray(raw.bids) || !raw.asks.length || !raw.bids.length) {
+      throw new Error('Malformed depth response');
+    }
+
+    const asks = raw.asks.map(([p, q]) => ({ price: parseFloat(p), qty: parseFloat(q) })).filter((x) => Number.isFinite(x.price) && x.qty > 0);
+    const bids = raw.bids.map(([p, q]) => ({ price: parseFloat(p), qty: parseFloat(q) })).filter((x) => Number.isFinite(x.price) && x.qty > 0);
+    const mid = (asks[0].price + bids[0].price) / 2;
+    const step = 1.0;
+    const obMap = new Map();
+    const totalBid = bids.reduce((s, b) => s + b.qty, 0);
+    const totalAsk = asks.reduce((s, a) => s + a.qty, 0);
+    const total = Math.max(1e-9, totalBid + totalAsk);
+
+    for (let k = -25; k <= 25; k++) {
+      const level = Number((Math.round(mid / step) * step + k * step).toFixed(2));
+      obMap.set(level, { price: level, longCountPercent: 0, shortCountPercent: 0 });
+    }
+    bids.forEach((b) => {
+      if (Math.abs(b.price - mid) > 25) return;
+      const lvl = Number((Math.round(b.price / step) * step).toFixed(2));
+      const row = obMap.get(lvl);
+      if (row) row.longCountPercent += (b.qty / total) * 100;
+    });
+    asks.forEach((a) => {
+      if (Math.abs(a.price - mid) > 25) return;
+      const lvl = Number((Math.round(a.price / step) * step).toFixed(2));
+      const row = obMap.get(lvl);
+      if (row) row.shortCountPercent += (a.qty / total) * 100;
+    });
+
+    const buckets = Array.from(obMap.values());
+    const nowIso = new Date().toISOString();
+    return {
+      ok: true,
+      source: 'PAXGUSDT DEPTH (GITHUB PAGES FALLBACK)',
+      price: mid,
+      orderBook: {
+        time: nowIso,
+        price: mid,
+        totalLongPct: (totalBid / total) * 100,
+        totalShortPct: (totalAsk / total) * 100,
+        buckets
+      },
+      positionBook: {
+        time: nowIso,
+        price: mid,
+        totalLongPct: (totalBid / total) * 100,
+        totalShortPct: (totalAsk / total) * 100,
+        buckets
+      }
+    };
+  }
+
   async function fetchOandaSnapshot() {
     try {
       const res = await fetch(API_URL, { cache: 'no-store' });
+      if (res.status === 404) {
+        const fb = await fetchBinanceDepthFallback();
+        renderHistogram(fb);
+        setStatus('SOURCE: PAXGUSDT DEPTH (STATIC HOST)', 'warn');
+        return;
+      }
       const data = await res.json();
       if (!res.ok || !data?.ok) {
         renderErrorState(data?.error || `HTTP ${res.status}`);
@@ -252,7 +315,13 @@ window.XAUApp.orderbook = (() => {
       }
       renderHistogram(data);
     } catch (_) {
-      renderErrorState('OANDA API error');
+      try {
+        const fb = await fetchBinanceDepthFallback();
+        renderHistogram(fb);
+        setStatus('SOURCE: PAXGUSDT DEPTH (STATIC HOST)', 'warn');
+      } catch (__) {
+        renderErrorState('OANDA API error');
+      }
     }
   }
 

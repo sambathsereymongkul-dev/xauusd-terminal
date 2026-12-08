@@ -25,10 +25,18 @@ window.XAUApp.analyzer = (() => {
   const lastAlertedCandleMap = {};
   let lastTvWebhookKey = null;
 
+  let tvWebhookTimer = null;
+
   async function pollTvWebhook() {
     if (typeof window === 'undefined' || !window.location?.protocol?.startsWith('http')) return;
     try {
       const res = await fetch('/api/tv-webhook', { cache: 'no-store' });
+      if (res.status === 404) {
+        if (tvWebhookTimer) { clearInterval(tvWebhookTimer); tvWebhookTimer = null; }
+        const badgeEl = document.getElementById('tv-webhook-badge');
+        if (badgeEl) badgeEl.textContent = 'STATIC HOST (NO BACKEND)';
+        return;
+      }
       if (!res.ok) return;
       const data = await res.json();
       if (!data?.ok) return;
@@ -1481,7 +1489,7 @@ window.XAUApp.analyzer = (() => {
     if (liveWs && (liveWs.readyState === WebSocket.OPEN || liveWs.readyState === WebSocket.CONNECTING)) return;
 
     try {
-      liveWs = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@trade');
+      liveWs = new WebSocket('wss://stream.binance.com:9443/ws/paxgusdt@aggTrade');
       liveWs.onmessage = (evt) => {
         if (window.XAUApp.quant?.isWeekendMarketClosed?.(Date.now())) {
           try { liveWs.close(); } catch (_) {}
@@ -1638,7 +1646,7 @@ window.XAUApp.analyzer = (() => {
     connectLiveTickStream();
     pollTvWebhook();
 
-    setInterval(pollTvWebhook, 5000);
+    tvWebhookTimer = setInterval(pollTvWebhook, 5000);
 
     setInterval(() => {
       const cdEl = document.getElementById('radar-15m-countdown');
