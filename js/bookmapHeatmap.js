@@ -3,6 +3,8 @@ window.XAUApp = window.XAUApp || {};
 window.XAUApp.bookmapHeatmap = (() => {
   const MAX_COLS = 240;
   const SNAPSHOT_MS = 250;
+  const CALIBRATION_MS = 5000;
+  const OANDA_OB_MS = 15000;
   const BUCKET_STEP = 0.5;
   const HALF_RANGE = 15.0;
   const REST_DEPTH_URL = 'https://api.binance.com/api/v3/depth?symbol=PAXGUSDT&limit=1000';
@@ -14,10 +16,19 @@ window.XAUApp.bookmapHeatmap = (() => {
   let resizeObserver = null;
   let rafId = null;
   let snapshotTimer = null;
+  let calibrationTimer = null;
+  let oandaTimer = null;
   let depthWs = null;
   let tradeWs = null;
   let isActive = false;
   let streamSynced = false;
+
+  // Dynamic XAU/USD Spot Basis Calibration + Optional OANDA Order Book Overlay
+  let xauSpotPrice = null;
+  let latestRawMid = null;
+  let basisOffset = 0;
+  let basisCalibrated = false;
+  let oandaBuckets = [];
 
   let width = 800;
   let height = 520;
@@ -97,6 +108,121 @@ window.XAUApp.bookmapHeatmap = (() => {
     }
   }
 
+  function recomputeBasisOffset() {
+    if (
+      Number.isFinite(xauSpotPrice) &&
+      xauSpotPrice > 500 &&
+      Number.isFinite(latestRawMid) &&
+      latestRawMid > 500
+    ) {
+      basisOffset = xauSpotPrice - latestRawMid;
+      basisCalibrated = true;
+      updateStatusPill();
+    }
+  }
+
+  async function fetchSpotReference() {
+    let spot = null;
+    if (typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch('/api/spot', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          const p = parseFloat(data?.price);
+          if (data?.ok && Number.isFinite(p) && p > 500) spot = p;
+        }
+      } catch (_) {}
+
+      if (spot === null) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 4000);
+          const res = await fetch('/api/candles?interval=15m&limit=1', { signal: ctrl.signal, cache: 'no-store' });
+          clearTimeout(t);
+          if (res.ok) {
+            const data = await res.json();
+            const arr = Array.isArray(data?.candles) ? data.candles : Array.isArray(data) ? data : [];
+            const last = arr[arr.length - 1];
+            const p = parseFloat(last?.close ?? data?.spotPrice);
+            if (Number.isFinite(p) && p > 500) spot = p;
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (spot === null) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch('https://api.gold-api.com/price/XAU', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          const p = parseFloat(data?.price);
+          if (Number.isFinite(p) && p > 500) spot = p;
+        }
+      } catch (_) {}
+    }
+
+    if (spot === null) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch('https://data-asg.goldprice.org/dbXRates/USD', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          const p = parseFloat(data?.items?.[0]?.xauPrice);
+          if (Number.isFinite(p) && p > 500) spot = p;
+        }
+      } catch (_) {}
+    }
+
+    if (spot === null) {
+      const fallback = window.XAUApp?.analyzer?.getLiveSpotPrice?.();
+      if (Number.isFinite(fallback) && fallback > 500) spot = fallback;
+    }
+
+    if (Number.isFinite(spot) && spot > 500) {
+      xauSpotPrice = spot;
+      recomputeBasisOffset();
+    }
+  }
+
+  async function fetchOandaOrderBook() {
+    if (typeof window === 'undefined' || !window.location?.protocol?.startsWith('http')) return;
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch('/api/xauusd-orderbook', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (!res.ok) {
+        oandaBuckets = [];
+        return;
+      }
+      const data = await res.json();
+      if (!data?.ok || !Array.isArray(data?.orderBook?.buckets)) {
+        oandaBuckets = [];
+        return;
+      }
+      const obSpot = Number(data.orderBook.price) || xauSpotPrice || latestRawMid;
+      oandaBuckets = data.orderBook.buckets
+        .map((b) => {
+          const price = Number(b.price);
+          const longPct = Number(b.longCountPercent) || 0;
+          const shortPct = Number(b.shortCountPercent) || 0;
+          return { price, longPct, shortPct, total: longPct + shortPct };
+        })
+        .filter((b) => Number.isFinite(b.price) && b.total > 0 && (!obSpot || Math.abs(b.price - obSpot) <= 25));
+      updateStatusPill();
+    } catch (_) {
+      oandaBuckets = [];
+    }
+  }
+
   function updateStatusPill() {
     const pill = document.getElementById('bookmap-status-pill');
     if (!pill) return;
@@ -105,7 +231,15 @@ window.XAUApp.bookmapHeatmap = (() => {
       pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#F59E0B] border border-[#F59E0B]/40 pointer-events-none';
       return;
     }
-    pill.textContent = `● TRUE DEPTH STREAM (100ms) • Bid Liquidity: ${totalBidLiquidity.toFixed(1)} | Ask Liquidity: ${totalAskLiquidity.toFixed(1)}`;
+    if (!basisCalibrated) {
+      pill.textContent = '● LIVE DEPTH (CALIBRATING XAU/USD OFFSET...)';
+      pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#F59E0B] border border-[#F59E0B]/40 pointer-events-none';
+      return;
+    }
+    const sign = basisOffset >= 0 ? '+' : '-';
+    const absOff = Math.abs(basisOffset).toFixed(2);
+    const oandaTag = oandaBuckets.length > 0 ? ' • OANDA DOM' : '';
+    pill.textContent = `● LIVE DEPTH (XAU/USD CALIBRATED • OFFSET: ${sign}$${absOff}${oandaTag})`;
     pill.className = 'absolute top-2.5 left-3 z-20 px-2 py-1 rounded text-[10px] font-mono-num font-bold bg-[#05080f]/90 text-[#00e5ff] border border-[#00e5ff]/40 pointer-events-none';
   }
 
@@ -127,37 +261,54 @@ window.XAUApp.bookmapHeatmap = (() => {
     });
 
     if (!Number.isFinite(bestBid) || !Number.isFinite(bestAsk)) return;
-    latestBestBid = bestBid;
-    latestBestAsk = bestAsk;
+    const rawMid = (bestBid + bestAsk) / 2;
+    latestRawMid = rawMid;
+    if (!basisCalibrated) {
+      const fallbackSpot = window.XAUApp?.analyzer?.getLiveSpotPrice?.();
+      if (Number.isFinite(fallbackSpot) && fallbackSpot > 500) {
+        xauSpotPrice = fallbackSpot;
+      }
+      if (Number.isFinite(xauSpotPrice) && xauSpotPrice > 500) {
+        basisOffset = xauSpotPrice - rawMid;
+        basisCalibrated = true;
+      }
+    }
+
+    const calBestBid = bestBid + basisOffset;
+    const calBestAsk = bestAsk + basisOffset;
+    const calMid = (calBestBid + calBestAsk) / 2;
+    latestBestBid = calBestBid;
+    latestBestAsk = calBestAsk;
     totalBidLiquidity = bidSum;
     totalAskLiquidity = askSum;
 
-    const mid = (bestBid + bestAsk) / 2;
-    const minVisible = mid - HALF_RANGE;
-    const maxVisible = mid + HALF_RANGE;
+    const minVisible = calMid - HALF_RANGE;
+    const maxVisible = calMid + HALF_RANGE;
 
     const bidBucketMap = new Map();
     bidsMap.forEach((q, p) => {
-      if (p < minVisible || p > maxVisible) return;
-      const b = toBucket(p);
+      const cp = p + basisOffset;
+      if (cp < minVisible || cp > maxVisible) return;
+      const b = toBucket(cp);
       bidBucketMap.set(b, (bidBucketMap.get(b) || 0) + q);
     });
 
     const askBucketMap = new Map();
     asksMap.forEach((q, p) => {
-      if (p < minVisible || p > maxVisible) return;
-      const b = toBucket(p);
+      const cp = p + basisOffset;
+      if (cp < minVisible || cp > maxVisible) return;
+      const b = toBucket(cp);
       askBucketMap.set(b, (askBucketMap.get(b) || 0) + q);
     });
 
     latestBidBuckets = Array.from(bidBucketMap.entries()).sort((a, b) => b[0] - a[0]);
     latestAskBuckets = Array.from(askBucketMap.entries()).sort((a, b) => a[0] - b[0]);
 
-    const tradePx = pendingTradePrice ?? mid;
+    const tradePx = (pendingTradePrice ?? rawMid) + basisOffset;
     columns.push({
       ts: Date.now(),
-      bestBid,
-      bestAsk,
+      bestBid: calBestBid,
+      bestAsk: calBestAsk,
       bids: latestBidBuckets,
       asks: latestAskBuckets,
       buyVol: pendingBuyVol,
@@ -270,12 +421,28 @@ window.XAUApp.bookmapHeatmap = (() => {
     if (!snapshotTimer) {
       snapshotTimer = setInterval(pushSnapshot, SNAPSHOT_MS);
     }
+    if (!calibrationTimer) {
+      fetchSpotReference();
+      calibrationTimer = setInterval(fetchSpotReference, CALIBRATION_MS);
+    }
+    if (!oandaTimer) {
+      fetchOandaOrderBook();
+      oandaTimer = setInterval(fetchOandaOrderBook, OANDA_OB_MS);
+    }
   }
 
   function disconnectStreams() {
     if (snapshotTimer) {
       clearInterval(snapshotTimer);
       snapshotTimer = null;
+    }
+    if (calibrationTimer) {
+      clearInterval(calibrationTimer);
+      calibrationTimer = null;
+    }
+    if (oandaTimer) {
+      clearInterval(oandaTimer);
+      oandaTimer = null;
     }
     if (depthWs) {
       try { depthWs.close(); } catch (_) {}
@@ -453,6 +620,20 @@ window.XAUApp.bookmapHeatmap = (() => {
       ctx.fillStyle = 'rgba(0, 200, 117, 0.82)';
       ctx.fillRect(domX + 2, py - barH * 0.5, bw, barH);
     });
+
+    // Optional OANDA institutional resting order clusters (±$25 around spot)
+    if (oandaBuckets.length > 0) {
+      const visibleOanda = oandaBuckets.filter((b) => b.price >= minP && b.price <= maxP);
+      if (visibleOanda.length > 0) {
+        const oandaMax = Math.max(1e-6, ...visibleOanda.map((b) => b.total));
+        visibleOanda.forEach((b) => {
+          const ow = Math.min(domW - 4, (b.total / oandaMax) * (domW - 4));
+          const py = priceToY(b.price);
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.42)';
+          ctx.fillRect(domX + domW - 2 - ow, py - barH * 0.4, ow, Math.max(2, barH * 0.8));
+        });
+      }
+    }
 
     ctx.fillStyle = '#848e9c';
     ctx.font = '10px "IBM Plex Mono", monospace';

@@ -1710,5 +1710,5 @@ window.XAUApp.analyzer = (() => {
     }, 1000);
   }
 
-  return { init, analyzeLiveNow, validateMySignal, setTimeframe };
+  return { init, analyzeLiveNow, validateMySignal, setTimeframe, getLiveSpotPrice: () => lastValidSpot };
 })();
