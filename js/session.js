@@ -53,6 +53,8 @@ window.XAUApp.session = (() => {
     const containerEl = document.getElementById('session-indicator');
 
     if (clockUtcEl) clockUtcEl.textContent = info.utcStr;
+    const mobClockEl = document.getElementById('mobile-clock-utc');
+    if (mobClockEl) mobClockEl.textContent = info.utcStr;
     if (clockEstEl) clockEstEl.textContent = info.estStr;
     if (nameEl) nameEl.textContent = info.name;
     if (dotEl) dotEl.className = `w-2.5 h-2.5 rounded-full ${info.dotClass}`;

@@ -13,82 +13,141 @@
 <body class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A0D] text-[#F1F5F9] flex flex-col pb-16 lg:pb-0">
 
   <!-- ========================================================= -->
-  <!-- TOP COMMAND BAR (52px height)                             -->
+  <!-- TOP COMMAND BAR (48px mobile / 52px desktop)              -->
   <!-- ========================================================= -->
-  <header class="sticky top-0 z-40 min-h-[52px] lg:h-[52px] bg-[#171A21] border-b border-[#242834] px-2.5 lg:px-3 py-1.5 lg:py-1 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap no-scrollbar">
-    <!-- Left: Gold Bullion Icon + XAU/USD + Spot + Timeframe Pills + Mode -->
-    <div class="flex flex-nowrap items-center gap-2 shrink-0">
-      <div class="flex items-center gap-2 pr-2.5 border-r border-[#242834]">
-        <!-- Custom Gold Bullion SVG Icon -->
-        <svg class="w-5 h-5 text-[#D4AF37] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l2.5-7h11L20 16H4z" fill="rgba(212,175,55,0.2)" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 18.5h19M6.5 9l1.5-3.5h8L17.5 9" />
-        </svg>
-        <span class="text-xs font-bold tracking-wider text-[#F1F5F9]">XAU/USD</span>
-        <span id="live-spot-badge" class="px-2 py-0.5 text-[11px] font-mono-num font-bold rounded bg-[#090A0D] text-[#D4AF37] border border-[#242834]">
-          XAU/USD LIVE SPOT: --
+  <header class="sticky top-0 z-50 h-12 md:h-[52px] bg-[#0b0e11] md:bg-[#171A21] border-b border-white/10 md:border-[#242834] px-2.5 md:px-3 flex items-center justify-between gap-2 whitespace-nowrap">
+    <!-- SLIM MOBILE NAVBAR (< 768px) -->
+    <div class="flex md:hidden items-center justify-between w-full gap-1.5 min-w-0">
+      <!-- Left: XAU/USD + Compact LIVE SPOT -->
+      <div class="flex items-center gap-1.5 min-w-0 shrink-0">
+        <span class="text-[11px] font-bold tracking-wider text-[#F1F5F9]">XAU/USD</span>
+        <span id="mobile-live-spot-badge" class="px-1.5 py-0.5 text-xs font-mono-num font-bold rounded bg-[#090A0D] text-[#D4AF37] border border-[#242834]">--</span>
+      </div>
+
+      <!-- Center: Compact Timeframe Selector -->
+      <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834] shrink-0" id="mobile-interval-switcher">
+        <button data-interval="15" class="mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-bold rounded bg-[#D4AF37] text-[#090A0D] transition-colors">15M</button>
+        <button data-interval="60" class="mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
+        <button data-interval="240" class="mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
+        <button data-interval="D" class="mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
+      </div>
+
+      <!-- Right: Hamburger / Close Button -->
+      <button id="mobile-menu-toggle-btn" type="button" aria-label="Toggle Menu" aria-expanded="false" class="min-w-[36px] min-h-[36px] flex items-center justify-center rounded bg-[#12141A] border border-[#242834] text-[#F1F5F9] text-sm font-bold shrink-0">
+        ☰
+      </button>
+    </div>
+
+    <!-- FULL DESKTOP NAVBAR (>= 768px) -->
+    <div class="hidden md:flex items-center justify-between w-full gap-2 overflow-x-auto no-scrollbar">
+      <!-- Left: Gold Bullion Icon + XAU/USD + Spot + Timeframe Pills + Mode -->
+      <div class="flex flex-nowrap items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2 pr-2.5 border-r border-[#242834]">
+          <!-- Custom Gold Bullion SVG Icon -->
+          <svg class="w-5 h-5 text-[#D4AF37] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l2.5-7h11L20 16H4z" fill="rgba(212,175,55,0.2)" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 18.5h19M6.5 9l1.5-3.5h8L17.5 9" />
+          </svg>
+          <span class="text-xs font-bold tracking-wider text-[#F1F5F9]">XAU/USD</span>
+          <span id="live-spot-badge" class="px-2 py-0.5 text-[11px] font-mono-num font-bold rounded bg-[#090A0D] text-[#D4AF37] border border-[#242834]">
+            XAU/USD LIVE SPOT: --
+          </span>
+        </div>
+
+        <!-- Segmented Timeframe Pill Switcher -->
+        <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="interval-switcher">
+          <button data-interval="15" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">15M</button>
+          <button data-interval="60" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
+          <button data-interval="240" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
+          <button data-interval="D" class="interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
+        </div>
+
+        <!-- Chart View Switcher (TV vs OTE + Order Flow) -->
+        <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-view-switcher">
+          <button data-chart-view="tv" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
+          <button data-chart-view="ote" class="chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
+        </div>
+      </div>
+
+      <!-- Center: Compact Market Session Progress Bar (ASIA | LONDON | NEW YORK) + UTC Clock -->
+      <div id="session-indicator" class="hidden xl:flex shrink-0 items-center gap-2.5 px-2.5 py-1 rounded bg-[#090A0D] border border-[#242834] text-[10px]">
+        <div class="flex items-center gap-1.5">
+          <span id="session-dot" class="w-2 h-2 rounded-full bg-[#14B8A6]"></span>
+          <span id="session-name" class="font-bold text-[#F1F5F9] tracking-wider uppercase">LOADING...</span>
+          <span id="overlap-badge" class="hidden px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
+            OVERLAP
+          </span>
+        </div>
+        <div class="flex items-center gap-1 text-[9px] font-mono-num text-[#64748B] border-l border-[#242834] pl-2">
+          <span class="px-1 rounded bg-[#12141A] border border-[#242834]">ASIA</span>
+          <span class="px-1 rounded bg-[#12141A] border border-[#242834]">LON</span>
+          <span class="px-1 rounded bg-[#12141A] border border-[#242834]">NYC</span>
+        </div>
+        <span class="font-mono-num text-[#94A3B8] border-l border-[#242834] pl-2">
+          <span id="clock-utc">UTC --:--:--</span><span class="hidden 2xl:inline"> • <span id="clock-est">EST --:--:--</span></span>
         </span>
       </div>
 
-      <!-- Segmented Timeframe Pill Switcher -->
-      <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="interval-switcher">
-        <button data-interval="15" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors">15M</button>
-        <button data-interval="60" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1H</button>
-        <button data-interval="240" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">4H</button>
-        <button data-interval="D" class="interval-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors">1D</button>
+      <!-- Right: Strict A+ Toggle Pill + Mute + AUTO SCAN + Test Alert + Run -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-[#090A0D] border border-[#242834] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
+          <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#D4AF37] cursor-pointer rounded" />
+          <span class="text-[11px] font-semibold text-[#D4AF37]">Strict A+</span>
+        </label>
+
+        <button id="alert-mute-btn" type="button" class="px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-[10px] font-mono-num font-bold transition-colors" title="Mute / Unmute Entry Alert Chime">
+          🔊
+        </button>
+
+        <button id="auto-run-toggle-btn" type="button" class="px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
+          <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
+          <span id="auto-run-label">AUTO SCAN: ON (15s)</span>
+        </button>
+
+        <button id="test-entry-alert-btn" type="button" class="px-2 py-1 rounded bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 text-[#14B8A6] border border-[#14B8A6]/40 text-[10px] font-mono-num font-bold uppercase transition-colors" title="Preview live entry alert sound, banner, card & log">
+          Test Entry Alert
+        </button>
+
+        <button id="auto-analyze-btn" type="button" class="px-3 py-1 rounded bg-[#D4AF37] hover:bg-[#C5A028] disabled:opacity-60 disabled:cursor-wait text-[#090A0D] text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+          RUN AI ANALYSIS
+        </button>
       </div>
-
-      <!-- Chart View Switcher (TV vs OTE + Order Flow) -->
-      <div class="flex items-center gap-0.5 bg-[#090A0D] p-0.5 rounded border border-[#242834]" id="chart-view-switcher">
-        <button data-chart-view="tv" class="chart-view-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors">TV</button>
-        <button data-chart-view="ote" class="chart-view-btn min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-0.5 text-xs lg:text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors">OTE + OF</button>
-      </div>
-    </div>
-
-    <!-- Center: Compact Market Session Progress Bar (ASIA | LONDON | NEW YORK) + UTC Clock -->
-    <div id="session-indicator" class="flex shrink-0 items-center gap-2.5 px-2.5 py-1 rounded bg-[#090A0D] border border-[#242834] text-[10px]">
-      <div class="flex items-center gap-1.5">
-        <span id="session-dot" class="w-2 h-2 rounded-full bg-[#14B8A6]"></span>
-        <span id="session-name" class="font-bold text-[#F1F5F9] tracking-wider uppercase">LOADING...</span>
-        <span id="overlap-badge" class="hidden px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-          OVERLAP
-        </span>
-      </div>
-      <div class="flex items-center gap-1 text-[9px] font-mono-num text-[#64748B] border-l border-[#242834] pl-2">
-        <span class="px-1 rounded bg-[#12141A] border border-[#242834]">ASIA</span>
-        <span class="px-1 rounded bg-[#12141A] border border-[#242834]">LON</span>
-        <span class="px-1 rounded bg-[#12141A] border border-[#242834]">NYC</span>
-      </div>
-      <span class="font-mono-num text-[#94A3B8] border-l border-[#242834] pl-2">
-        <span id="clock-utc">UTC --:--:--</span><span class="hidden 2xl:inline"> • <span id="clock-est">EST --:--:--</span></span>
-      </span>
-    </div>
-
-    <!-- Right: Strict A+ Toggle Pill + Mute + AUTO SCAN + Test Alert + Run -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <label class="flex items-center gap-1.5 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#090A0D] border border-[#242834] cursor-pointer select-none" title="Strict mode: structure-confirmed + 4H aligned signals only">
-        <input id="strict-aplus-toggle" type="checkbox" autocomplete="off" class="w-3.5 h-3.5 accent-[#D4AF37] cursor-pointer rounded" />
-        <span class="text-xs lg:text-[11px] font-semibold text-[#D4AF37]">Strict A+</span>
-      </label>
-
-      <button id="alert-mute-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#090A0D] hover:bg-[#12141A] text-[#D4AF37] border border-[#242834] text-xs lg:text-[10px] font-mono-num font-bold transition-colors" title="Mute / Unmute Entry Alert Chime">
-        🔊
-      </button>
-
-      <button id="auto-run-toggle-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#10B981] border border-[#10B981]/40 text-xs lg:text-[10px] font-mono-num font-bold uppercase flex items-center gap-1.5 transition-colors" title="Toggle 15s Auto-Scan">
-        <span id="auto-run-dot" class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
-        <span id="auto-run-label">AUTO SCAN: ON (15s)</span>
-      </button>
-
-      <button id="test-entry-alert-btn" type="button" class="min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 text-[#14B8A6] border border-[#14B8A6]/40 text-xs lg:text-[10px] font-mono-num font-bold uppercase transition-colors" title="Preview live entry alert sound, banner, card & log">
-        Test Entry Alert
-      </button>
-
-      <button id="auto-analyze-btn" type="button" class="min-h-[36px] lg:min-h-0 px-3 py-1 rounded bg-[#D4AF37] hover:bg-[#C5A028] disabled:opacity-60 disabled:cursor-wait text-[#090A0D] text-xs lg:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
-        RUN AI ANALYSIS
-      </button>
     </div>
   </header>
+
+  <!-- Mobile Dropdown Drawer (< 768px) -->
+  <div id="mobile-nav-dropdown" class="hidden md:hidden fixed top-12 inset-x-0 z-50 bg-[#0b0e11] border-b border-white/15 p-3 space-y-3 shadow-2xl">
+    <!-- Chart View Switcher -->
+    <div class="space-y-1">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Chart View</div>
+      <div class="grid grid-cols-2 gap-1 bg-[#12141A] p-1 rounded border border-[#242834]">
+        <button type="button" data-chart-view="tv" class="mobile-view-btn min-h-[36px] text-xs font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40">TV (OANDA:XAUUSD)</button>
+        <button type="button" data-chart-view="ote" class="mobile-view-btn min-h-[36px] text-xs font-bold rounded text-[#64748B] border border-transparent">OTE + Order Flow</button>
+      </div>
+    </div>
+
+    <!-- Live Market Info -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#12141A] p-2 rounded border border-[#242834] text-[11px] font-mono-num">
+      <div class="flex items-center gap-1 text-[10px] text-[#94A3B8]">
+        <span class="px-1.5 py-0.5 rounded bg-[#090A0D] border border-[#242834]">ASIA</span>
+        <span class="px-1.5 py-0.5 rounded bg-[#090A0D] border border-[#242834]">LON</span>
+        <span class="px-1.5 py-0.5 rounded bg-[#090A0D] border border-[#242834]">NYC</span>
+      </div>
+      <span id="mobile-clock-utc" class="text-[#F1F5F9]">UTC --:--:--</span>
+      <span id="mobile-delta-badge" class="text-[#14B8A6] font-bold">• Δ --</span>
+    </div>
+
+    <!-- Quick Section Jump -->
+    <div class="space-y-1">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Quick Section Jump</div>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-mobile-jump="chart" class="mobile-dropdown-jump min-h-[36px] rounded bg-[#12141A] border border-[#242834] text-[11px] font-semibold text-[#F1F5F9]">Chart</button>
+        <button type="button" data-mobile-jump="signal" class="mobile-dropdown-jump min-h-[36px] rounded bg-[#12141A] border border-[#242834] text-[11px] font-semibold text-[#F1F5F9]">Signal</button>
+        <button type="button" data-mobile-jump="orderbook" class="mobile-dropdown-jump min-h-[36px] rounded bg-[#12141A] border border-[#242834] text-[11px] font-semibold text-[#F1F5F9]">Order Book</button>
+        <button type="button" data-mobile-jump="ema" class="mobile-dropdown-jump min-h-[36px] rounded bg-[#12141A] border border-[#242834] text-[11px] font-semibold text-[#F1F5F9]">EMA</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Real-Time Entry Triggered Banner -->
   <div id="entry-alert-banner" class="hidden shrink-0 px-4 py-2 bg-[#10B981]/20 border-b border-[#10B981]/60 text-[#10B981] flex items-center justify-between gap-3 text-xs font-mono-num font-bold">
@@ -482,14 +541,14 @@
   <script type="text/javascript" src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
   <!-- Modular Application Scripts -->
-  <script src="js/session.js?v=6"></script>
+  <script src="js/session.js?v=7"></script>
   <script src="js/levels.js?v=6"></script>
   <script src="js/playbook.js?v=7"></script>
   <script src="js/quant.js?v=24"></script>
-  <script src="js/oteChart.js?v=4"></script>
-  <script src="js/analyzer.js?v=27"></script>
+  <script src="js/oteChart.js?v=6"></script>
+  <script src="js/analyzer.js?v=29"></script>
   <script src="js/journal.js?v=7"></script>
   <script src="js/orderbook.js?v=5"></script>
-  <script src="js/app.js?v=29"></script>
+  <script src="js/app.js?v=30"></script>
 </body>
 </html>

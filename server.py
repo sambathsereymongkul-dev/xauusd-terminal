@@ -23,10 +23,6 @@ DATA_DIR = ROOT_DIR / "data"
 TV_ALERTS_FILE = DATA_DIR / "tv_alerts.json"
 TV_WEBHOOK_SECRET = os.environ.get("TV_WEBHOOK_SECRET", "MY_SECRET_KEY")
 TV_LOCK = threading.Lock()
-CACHE_LOCK = threading.Lock()
-KLINES_CACHE: dict[str, tuple[float, dict]] = {}
-SPOT_CACHE: dict[str, tuple[float, dict]] = {}
-CACHE_TTL_SEC = 5.0
 
 TV_TF_MAP = {
     "15": "15M",
@@ -376,7 +372,9 @@ class TerminalHandler(SimpleHTTPRequestHandler):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
         self.end_headers()
         self.wfile.write(body)
 
@@ -384,16 +382,7 @@ class TerminalHandler(SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/spot":
             try:
-                now = time.monotonic()
-                with CACHE_LOCK:
-                    cached = SPOT_CACHE.get("spot")
-                    if cached and (now - cached[0]) < 10.0:
-                        self._send_json(200, cached[1])
-                        return
-                spot_payload = fetch_spot_xauusd()
-                with CACHE_LOCK:
-                    SPOT_CACHE["spot"] = (time.monotonic(), spot_payload)
-                self._send_json(200, spot_payload)
+                self._send_json(200, fetch_spot_xauusd())
             except Exception as exc:
                 self._send_json(502, {"ok": False, "error": str(exc)})
             return
@@ -422,29 +411,15 @@ class TerminalHandler(SimpleHTTPRequestHandler):
             oanda_key = (qs.get("oanda_key") or [os.environ.get("OANDA_API_KEY", "")])[0].strip()
             oanda_url = os.environ.get("OANDA_API_URL", "https://api-fxpractice.oanda.com").strip()
             api_key = (qs.get("apikey") or [os.environ.get("TWELVEDATA_API_KEY", "")])[0].strip()
-            cache_key = f"{interval}:{bool(oanda_key)}:{bool(api_key)}"
             try:
-                now = time.monotonic()
-                with CACHE_LOCK:
-                    cached = KLINES_CACHE.get(cache_key)
-                    if cached and (now - cached[0]) < CACHE_TTL_SEC:
-                        self._send_json(200, cached[1])
-                        return
                 if oanda_key:
                     payload = fetch_oanda_xauusd(interval, oanda_key, oanda_url)
                 elif api_key:
                     payload = fetch_twelvedata_xauusd(interval, api_key)
                 else:
                     payload = fetch_yahoo_gcf_spot_aligned(interval)
-                with CACHE_LOCK:
-                    KLINES_CACHE[cache_key] = (time.monotonic(), payload)
                 self._send_json(200, payload)
             except Exception as exc:
-                with CACHE_LOCK:
-                    stale = KLINES_CACHE.get(cache_key)
-                if stale:
-                    self._send_json(200, stale[1])
-                    return
                 self._send_json(502, {"ok": False, "error": str(exc), "candles": []})
             return
 

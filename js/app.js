@@ -98,6 +98,12 @@ window.XAUApp.chart = (() => {
         ? 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40 transition-colors'
         : 'chart-view-btn px-2 py-0.5 text-[11px] font-bold rounded text-[#64748B] hover:text-[#F1F5F9] border border-transparent transition-colors';
     });
+    document.querySelectorAll('.mobile-view-btn').forEach((btn) => {
+      const active = btn.dataset.chartView === view;
+      btn.className = active
+        ? 'mobile-view-btn min-h-[36px] text-xs font-bold rounded bg-[#14B8A6]/15 text-[#14B8A6] border border-[#14B8A6]/40'
+        : 'mobile-view-btn min-h-[36px] text-xs font-bold rounded text-[#64748B] border border-transparent';
+    });
     if (view === 'ote') {
       tvWrap?.classList.add('hidden');
       oteWrap?.classList.remove('hidden');
@@ -108,29 +114,38 @@ window.XAUApp.chart = (() => {
     }
   }
 
+  function selectInterval(interval) {
+    currentInterval = interval;
+    document.querySelectorAll('#interval-switcher .interval-btn').forEach((b) => {
+      const active = b.dataset.interval === interval;
+      b.className = active
+        ? 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors'
+        : 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
+    });
+    document.querySelectorAll('#mobile-interval-switcher .mobile-interval-btn').forEach((b) => {
+      const active = b.dataset.interval === interval;
+      b.className = active
+        ? 'mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-bold rounded bg-[#D4AF37] text-[#090A0D] transition-colors'
+        : 'mobile-interval-btn px-2 py-1 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
+    });
+    renderTvChart(interval);
+    const tfMap = { '15': '15M', '60': '1H', '240': '4H', D: '1D' };
+    const tfKey = tfMap[interval] || '1H';
+    window.XAUApp.analyzer?.setTimeframe?.(tfKey);
+    window.XAUApp.oteChart?.setTimeframe?.(tfKey);
+  }
+
   function init() {
-    document.querySelectorAll('.chart-view-btn').forEach((btn) => {
-      btn.addEventListener('click', () => setChartView(btn.dataset.chartView));
+    document.querySelectorAll('.chart-view-btn, .mobile-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setChartView(btn.dataset.chartView);
+        if (btn.classList.contains('mobile-view-btn')) setMenuOpen(false);
+      });
     });
 
-    const switcher = document.getElementById('interval-switcher');
-    if (switcher) {
-      switcher.querySelectorAll('.interval-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const interval = btn.dataset.interval;
-          currentInterval = interval;
-          switcher.querySelectorAll('.interval-btn').forEach((b) => {
-            b.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded text-[#64748B] hover:text-[#F1F5F9] transition-colors';
-          });
-          btn.className = 'interval-btn px-2 py-0.5 text-[11px] font-mono-num font-semibold rounded bg-[#D4AF37] text-[#090A0D] font-bold transition-colors';
-          renderTvChart(interval);
-          const tfMap = { '15': '15M', '60': '1H', '240': '4H', D: '1D' };
-          const tfKey = tfMap[interval] || '1H';
-          window.XAUApp.analyzer?.setTimeframe?.(tfKey);
-          window.XAUApp.oteChart?.setTimeframe?.(tfKey);
-        });
-      });
-    }
+    document.querySelectorAll('#interval-switcher .interval-btn, #mobile-interval-switcher .mobile-interval-btn').forEach((btn) => {
+      btn.addEventListener('click', () => selectInterval(btn.dataset.interval));
+    });
 
     renderTvChart(currentInterval);
   }
@@ -173,12 +188,44 @@ window.XAUApp.chart = (() => {
     });
   }
 
+  let menuOpen = false;
+
+  function setMenuOpen(open) {
+    menuOpen = Boolean(open);
+    const drawer = document.getElementById('mobile-nav-dropdown');
+    const toggleBtn = document.getElementById('mobile-menu-toggle-btn');
+    if (drawer) drawer.classList.toggle('hidden', !menuOpen);
+    if (toggleBtn) {
+      toggleBtn.textContent = menuOpen ? '✕' : '☰';
+      toggleBtn.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
+    }
+  }
+
   function initMobileNav() {
-    document.querySelectorAll('.mobile-jump-btn').forEach((btn) => {
+    const toggleBtn = document.getElementById('mobile-menu-toggle-btn');
+    const drawer = document.getElementById('mobile-nav-dropdown');
+    toggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setMenuOpen(!menuOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menuOpen) return;
+      if (!drawer?.contains(e.target) && !toggleBtn?.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (menuOpen && window.innerWidth >= 768) setMenuOpen(false);
+    });
+
+    document.querySelectorAll('.mobile-jump-btn, .mobile-dropdown-jump').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.mobileJump;
+        setMenuOpen(false);
         document.querySelectorAll('.mobile-jump-btn').forEach((b) => {
-          b.className = b === btn
+          b.className = b.dataset.mobileJump === target
             ? 'mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#D4AF37]'
             : 'mobile-jump-btn min-h-[44px] flex flex-col items-center justify-center text-[11px] font-semibold text-[#94A3B8]';
         });

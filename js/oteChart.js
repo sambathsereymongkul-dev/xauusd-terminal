@@ -16,6 +16,7 @@ window.XAUApp.oteChart = (() => {
   let loadedOverlayKey = null;
   let lastBar = null;
   let pendingRafId = null;
+  let liveSpotLine = null;
 
   class OteZonePrimitive {
     constructor() {
@@ -110,6 +111,15 @@ window.XAUApp.oteChart = (() => {
         wickDownColor: '#f6465d'
       });
 
+      liveSpotLine = candleSeries.createPriceLine({
+        price: 0,
+        color: '#D4AF37',
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: 'LIVE SPOT'
+      });
+
       otePrimitive = new OteZonePrimitive();
       if (typeof candleSeries.attachPrimitive === 'function') {
         candleSeries.attachPrimitive(otePrimitive);
@@ -191,6 +201,9 @@ window.XAUApp.oteChart = (() => {
       hasFit = false;
     } else {
       candleSeries.update(lastBar);
+    }
+    if (liveSpotLine && lastBar) {
+      liveSpotLine.applyOptions({ price: lastBar.close });
     }
 
     const overlayKey = `${seriesKey}:${q.signal}:${q.ote?.fib705 || ''}:${q.oteAligned}`;
@@ -292,10 +305,14 @@ window.XAUApp.oteChart = (() => {
       if (pendingRafId === null && typeof requestAnimationFrame === 'function') {
         pendingRafId = requestAnimationFrame(() => {
           pendingRafId = null;
-          if (candleSeries && lastBar) candleSeries.update(lastBar);
+          if (candleSeries && lastBar) {
+            candleSeries.update(lastBar);
+            if (liveSpotLine) liveSpotLine.applyOptions({ price: lastBar.close });
+          }
         });
       } else if (typeof requestAnimationFrame !== 'function') {
         candleSeries.update(lastBar);
+        if (liveSpotLine) liveSpotLine.applyOptions({ price: lastBar.close });
       }
     }
   }
@@ -325,5 +342,9 @@ window.XAUApp.oteChart = (() => {
     }
   }
 
-  return { updateFromQuant, updateSpotTick, setTimeframe, resize };
+  function getLastBar() {
+    return lastBar;
+  }
+
+  return { updateFromQuant, updateSpotTick, getLastBar, setTimeframe, resize };
 })();
